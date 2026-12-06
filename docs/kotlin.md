@@ -7,6 +7,7 @@
 * [Setting a private or protected property](#setting-a-private-or-protected-property)
 * [Getting a private or protected property](#getting-a-private-or-protected-property)
 * [Executing a private or protected function](#executing-a-private-or-protected-function)
+* [Working with the member extensions](#working-with-the-member-extensions)
 
 ## Import the dependencies
 
@@ -190,6 +191,39 @@ instance.clearConfiguration()
 val result = instance.multiplySum(2.0, arrayOf(1.0, 3.0, 6.0))
 ```
 
+### Member extensions
+
+Extension functions and properties declared as private or protected members of a class can be annotated as well.
+Their proxies take the extension receiver as first parameter:
+
+```kotlin
+class CatadioptreExample {
+
+    @KTestable
+    private fun String.repeatTwice(separator: String): String = "$this$separator$this"
+
+    @KTestable
+    private var String.counter: Int?
+        get() = counters[this]
+        set(value) { counters[this] = value }
+}
+```
+
+```kotlin
+val instance = CatadioptreExample()
+
+// Execute an annotated member extension function, on the receiver "text".
+val result = instance.repeatTwice("text", "-") // result is "text-text"
+// Write, read and clear an annotated member extension property, for the receiver "key".
+instance.counter("key", 1)
+val counter = instance.counter("key") // counter is 1
+instance.clearCounter("key")
+```
+
+Immutable extension properties have no backing field, so only the proxy to read them is generated.
+
+Members of anonymous classes are not supported and will never be, because their type cannot be named in a proxy.
+
 ### Limitations on the generation of extended functions for Kotlin with KAPT
 
 KSP provides the Kotlin types as declared in the source code, the following limitations only apply to KAPT, which reads
@@ -370,3 +404,25 @@ val result: Double = instance.invokeInvisible("divideTheSum", named("divider", o
 
 While this is in most cases unnecessary, this might help in resolving to the adequate function to execute when functions
 of a class are too similar.
+
+## Working with the member extensions
+
+The extension functions and properties declared as members of a class are executed or accessed for an
+extension receiver, passed after the name of the member.
+
+```kotlin
+// Executes "fun String.repeatTwice(separator: String): String" declared in the class of instance.
+val result: String = instance.invokeInvisibleExtension("repeatTwice", "text", "-")
+
+// Executes a suspend member extension function.
+val value: Int = instance.coInvokeInvisibleExtension("suspendedCount", "text")
+
+// Reads, writes and clears "var String.counter: Int?" declared in the class of instance.
+val counter: Int? = instance.getExtensionProperty("counter", "key")
+instance.setExtensionProperty("counter", "key", 2)
+instance.clearExtensionProperty("counter", "key")
+```
+
+The arguments wrappers `named`, `nullOf`, `omitted` and `vararg` apply to the member extension functions as well.
+When several member extension functions have the same name, the one applicable to the type of the receiver is
+executed.

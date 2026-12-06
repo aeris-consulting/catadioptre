@@ -18,8 +18,11 @@ import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
 import kotlin.reflect.KParameter
 import kotlin.reflect.KProperty1
-import kotlin.reflect.full.instanceParameter
+import kotlin.reflect.KProperty2
+import kotlin.reflect.KType
+import kotlin.reflect.full.extensionReceiverParameter
 import kotlin.reflect.full.memberExtensionFunctions
+import kotlin.reflect.full.memberExtensionProperties
 import kotlin.reflect.full.memberFunctions
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.superclasses
@@ -38,7 +41,28 @@ internal fun <T> findProperty(instanceClass: KClass<*>, propertyName: String): K
 }
 
 /**
+ * Searches an extension property declared as member of the class or any of its parents,
+ * applicable to [receiver].
+ *
+ * @author Eric Jessé
+ */
+@Suppress("UNCHECKED_CAST")
+internal fun findExtensionProperty(
+    instanceClass: KClass<*>,
+    propertyName: String,
+    receiver: Any?
+): KProperty2<Any, Any?, *>? {
+    return (listOf(instanceClass) + instanceClass.superclasses).asSequence()
+        .flatMap { it.memberExtensionProperties }
+        .firstOrNull { it.name == propertyName && it.getter.extensionReceiverParameter!!.type.accepts(receiver) }
+        as KProperty2<Any, Any?, *>?
+}
+
+/**
  * Searches a function in the class or any of its parents.
+ *
+ * @param extension when true, only the extension functions declared as members applicable to [receiver] are considered,
+ * otherwise only the functions that are not extensions
  *
  * @author Eric Jessé
  */
@@ -46,12 +70,16 @@ internal fun <T> findProperty(instanceClass: KClass<*>, propertyName: String): K
 internal fun findFunction(
     instanceClass: KClass<*>,
     functionName: String,
-    arguments: List<Argument>
+    arguments: List<Argument>,
+    extension: Boolean = false,
+    receiver: Any? = null
 ): KFunction<*>? {
-    val functions =
-        instanceClass.memberFunctions + instanceClass.memberExtensionFunctions + instanceClass.superclasses.flatMap {
-            it.memberFunctions + it.memberExtensionFunctions
-        }
+    val functions = if (extension) {
+        (instanceClass.memberExtensionFunctions + instanceClass.superclasses.flatMap { it.memberExtensionFunctions })
+            .filter { it.extensionReceiverParameter!!.type.accepts(receiver) }
+    } else {
+        instanceClass.memberFunctions + instanceClass.superclasses.flatMap { it.memberFunctions }
+    }
     val functionsWithName = functions.filter { it.name == functionName }
     return if (functionsWithName.size == 1) {
         functionsWithName.first().apply {
@@ -74,13 +102,23 @@ internal fun findFunction(
  * @author Eric Jessé
  */
 private fun KFunction<*>.areParametersMatching(searchedArguments: List<Argument>): Boolean {
+    // The value parameters exclude the instance and extension receiver, the arguments are compared by position.
     val valueParameters = this.valueParameters.filter { it.kind == KParameter.Kind.VALUE }
-    // If there is a parameter for the instance, we have to shift the arguments indices to the left.
-    val offsetIndex = if (this.instanceParameter == null) 0 else -1
     return if (searchedArguments.size == valueParameters.size) {
-        valueParameters.all { searchedArguments[it.index + offsetIndex].matches(it) }
+        valueParameters.withIndex().all { (index, parameter) -> searchedArguments[index].matches(parameter) }
     } else {
         false
+    }
+}
+
+/**
+ * Verifies whether [value] can be passed where this type is expected.
+ */
+private fun KType.accepts(value: Any?): Boolean {
+    return if (value == null) {
+        isMarkedNullable
+    } else {
+        (classifier as? KClass<*>)?.isInstance(value) ?: true
     }
 }
 

@@ -14,12 +14,17 @@
  */
 package io.aerisconsulting.catadioptre.kotlin
 
+import com.squareup.kotlinpoet.ANY
+import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.DelicateKotlinPoetApi
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName
+import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
+import com.squareup.kotlinpoet.STAR
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
+import com.squareup.kotlinpoet.WildcardTypeName
 import com.squareup.kotlinpoet.asTypeName
 import java.util.Locale
 import javax.lang.model.element.ExecutableElement
@@ -40,7 +45,21 @@ internal class KotlinSpecificationUtils(
         val mayBePropertyName = getter.simpleName.toString().substringAfter("get")
             .substringBefore("$").replaceFirstChar { it.lowercase(Locale.getDefault()) }
         return mayBePropertyName.takeIf { it.isNotBlank() && getter.returnType != unitType }?.let { propertyName ->
-            enclosingElement.propertySpecs.firstOrNull { it.name == propertyName }
+            val candidates = enclosingElement.propertySpecs.filter { it.name == propertyName }
+            if (candidates.size <= 1) {
+                candidates.firstOrNull()
+            } else {
+                // Extension properties with the same name are distinguished by the receiver, when provided
+                // as parameter of the annotated element.
+                val receiverType = getter.parameters.singleOrNull()?.asType()?.asTypeName()
+                candidates.firstOrNull { property ->
+                    if (receiverType == null) {
+                        property.receiverType == null
+                    } else {
+                        property.receiverType?.let { areTypesEqual(it, receiverType) } == true
+                    }
+                }
+            }
         }
     }
 
@@ -49,11 +68,11 @@ internal class KotlinSpecificationUtils(
      */
     fun findFunction(typeSpec: TypeSpec, function: ExecutableElement): AnnotatedFunction? {
         val specCandidates = typeSpec.funSpecs.filter { funSpec ->
-            val comparableArgumentsCount = if (funSpec.modifiers.contains(KModifier.SUSPEND)) {
-                funSpec.parameters.size + 1 // Add the Continuation added by Kotlin on suspend functions.
-            } else {
-                funSpec.parameters.size
-            }
+            // The Java method has the extension receiver as first parameter, and the Continuation added by Kotlin
+            // as last one on suspend functions.
+            val comparableArgumentsCount = funSpec.parameters.size +
+                    (if (funSpec.receiverType != null) 1 else 0) +
+                    (if (funSpec.modifiers.contains(KModifier.SUSPEND)) 1 else 0)
             funSpec.name == function.simpleName.toString()
                     && comparableArgumentsCount == function.parameters.size
         }
@@ -63,8 +82,11 @@ internal class KotlinSpecificationUtils(
         } else if (specCandidates.isNotEmpty()) {
             // Due to polymorphism, it is possible to have several methods with same name but different signatures.
             specCandidates.firstOrNull { funSpec ->
-                funSpec.parameters.mapIndexed { index, parameterSpec ->
-                    areTypesEqual(parameterSpec.type, function.parameters[index].asType().asTypeName())
+                val receiverType = funSpec.receiverType
+                val offset = if (receiverType != null) 1 else 0
+                (receiverType == null || areTypesEqual(receiverType, function.parameters[0].asType().asTypeName()))
+                        && funSpec.parameters.mapIndexed { index, parameterSpec ->
+                    areTypesEqual(parameterSpec.type, function.parameters[index + offset].asType().asTypeName())
                 }.all { it }
             }?.let { AnnotatedFunction(function, it) }
         } else {
@@ -84,6 +106,25 @@ internal class KotlinSpecificationUtils(
             areTypesEqual(nonNullableKotlinType.rawType, javaType.rawType)
         } else {
             JAVA_TO_KOTLIN_EQUIVALENT[javaType.toString()] == nonNullableKotlinType.toString()
+        }
+    }
+
+    /**
+     * Converts a type of a Java signature into the equivalent Kotlin type, for the built-in types and collections.
+     */
+    fun toKotlinType(javaType: TypeName): TypeName {
+        return when (javaType) {
+            is ParameterizedTypeName -> (toKotlinType(javaType.rawType.copy(nullable = false)) as ClassName)
+                .parameterizedBy(javaType.typeArguments.map(::toKotlinType))
+
+            is ClassName -> JAVA_TO_KOTLIN_EQUIVALENT[javaType.canonicalName]?.let { ClassName.bestGuess(it) } ?: javaType
+            is WildcardTypeName -> when {
+                javaType.inTypes.isNotEmpty() -> WildcardTypeName.consumerOf(toKotlinType(javaType.inTypes.first()))
+                javaType.outTypes.firstOrNull() == ANY -> STAR
+                else -> WildcardTypeName.producerOf(toKotlinType(javaType.outTypes.first()))
+            }
+
+            else -> javaType
         }
     }
 

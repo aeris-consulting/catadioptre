@@ -96,6 +96,9 @@ issue with Gradle.
   Kotlin 1.9 to 2.3, without upgrading the Kotlin version of the projects.
 - Supports KAPT in K2 mode for the generation of the Kotlin proxy functions.
 - Generates the Kotlin proxy functions with KSP, which keeps the types exactly as declared in the source code.
+- Supports the Kotlin extension functions and properties declared as private or protected members of a class, with
+  proxies and reflection utils taking the extension receiver as parameter.
+- `invokeInvisible` no longer considers the member extension functions, use `invokeInvisibleExtension` instead.
 
 ### Version 0.6.5
 
@@ -151,7 +154,6 @@ We are still in the development phase and improving the library as fast as we ca
   the future
 * Integration with Gradle and Maven is not optimal, we will create plugins to make the work with Catadioptre more
   transparent
-* Kotlin extended members are not supported
-* Members in anonymous classes are not supported
+* Members in anonymous classes are not supported, and will never be since their type cannot be named in a proxy
 
 We are heavily working to remove those limitations and improve your experience as much as possible.

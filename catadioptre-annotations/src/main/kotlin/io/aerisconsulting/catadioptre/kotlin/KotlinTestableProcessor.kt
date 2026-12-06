@@ -25,6 +25,7 @@ import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.TypeVariableName
 import com.squareup.kotlinpoet.WildcardTypeName
 import com.squareup.kotlinpoet.asClassName
+import com.squareup.kotlinpoet.tag
 import com.squareup.kotlinpoet.asTypeName
 import com.squareup.kotlinpoet.javapoet.JTypeName
 import com.squareup.kotlinpoet.javapoet.KotlinPoetJavaPoetPreview
@@ -34,6 +35,8 @@ import com.squareup.kotlinpoet.metadata.classinspectors.ElementsClassInspector
 import com.squareup.kotlinpoet.metadata.specs.ClassInspector
 import com.squareup.kotlinpoet.metadata.specs.toTypeSpec
 import io.aerisconsulting.catadioptre.KTestable
+import kotlin.metadata.KmProperty
+import kotlin.metadata.isNullable
 import java.io.File
 import javax.annotation.processing.AbstractProcessor
 import javax.annotation.processing.ProcessingEnvironment
@@ -203,19 +206,30 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
                 element to property
             }
         }.forEach { (element, propSpec) ->
-            val visibility = kotlinVisibilityUtils.detectLowestVisibility(typeSpec, propSpec.type)
+            // KotlinPoet does not keep the receiver of the extension properties: it is resolved from the Java signature
+            // of the element holding the annotations, with the nullability of the Kotlin metadata.
+            val receiverType = propSpec.tag<KmProperty>()?.receiverParameterType?.let { kmReceiver ->
+                element.parameters.firstOrNull()?.asType()?.asTypeName()
+                    ?.let { specificationUtils.toKotlinType(it).copy(nullable = kmReceiver.isNullable) }
+            }
+            val visibility = listOfNotNull(propSpec.type, receiverType)
+                .map { kotlinVisibilityUtils.detectLowestVisibility(typeSpec, it) }
+                .minBy { KClassVisibility.getByVisibility(it).ordinal }
             if (visibility != KModifier.PRIVATE) {
                 val annotation = element.getAnnotation(KTestable::class.java)
+                // An extension property has no backing field, it can only be written when mutable.
+                val writable = receiverType == null || propSpec.mutable
                 generator.add(
                     ProxyProperty(
                         name = propSpec.name,
                         declaringType = declaringType,
-                        typeVariables = typeSpec.typeVariables,
+                        typeVariables = propSpec.typeVariables + typeSpec.typeVariables,
                         type = getPropertyType(upgradeType(propSpec.type, enclosingElement.asType())),
                         visibility = visibility,
                         getter = annotation.getter,
-                        setter = annotation.setter,
-                        clearer = annotation.clearer
+                        setter = annotation.setter && writable,
+                        clearer = annotation.clearer && writable,
+                        extensionReceiver = receiverType
                     )
                 )
             } else {
@@ -259,18 +273,24 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
         val classTypeVariables = typeSpec.typeVariables.mapIndexed { index, typeVariable ->
             upgradeType(typeVariable, typeElement.typeParameters[index].asType()) as TypeVariableName
         }
+        val receiverOffset = if (function.spec.receiverType != null) 1 else 0
         return ProxyFunction(
             name = function.spec.name,
             declaringType = declaringType,
             typeVariables = functionTypeVariables + classTypeVariables,
             // The parameters are copied, without the default values.
+            // The Java method has the extension receiver as first parameter.
             parameters = function.spec.parameters.mapIndexed { index, parameter ->
-                val parameterType = upgradeType(parameter.type, function.element.parameters[index].asType())
-                ParameterSpec.builder(parameter.name, parameterType, parameter.modifiers).build()
+                val javaParameter = function.element.parameters[index + receiverOffset]
+                ParameterSpec.builder(parameter.name, upgradeType(parameter.type, javaParameter.asType()), parameter.modifiers)
+                    .build()
             },
             returnType = upgradeType(function.spec.returnType, function.element.returnType),
             suspend = KModifier.SUSPEND in function.spec.modifiers,
-            visibility = visibility
+            visibility = visibility,
+            extensionReceiver = function.spec.receiverType?.let {
+                upgradeType(it, function.element.parameters[0].asType())
+            }
         )
     }
 
