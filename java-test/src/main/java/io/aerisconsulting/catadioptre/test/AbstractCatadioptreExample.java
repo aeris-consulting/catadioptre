@@ -14,7 +14,6 @@
  */
 package io.aerisconsulting.catadioptre.test;
 
-import io.aerisconsulting.catadioptre.KTestable;
 import io.aerisconsulting.catadioptre.Testable;
 
 import java.util.Arrays;
@@ -33,7 +32,7 @@ abstract class AbstractCatadioptreExample<T extends Number, V, SELF extends Abst
         this.typedProperty2 = defaultArgumentTypedProperty2;
     }
 
-    @KTestable
+    @Testable
     private SELF self() {
         return (SELF) this;
     }

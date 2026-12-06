@@ -119,6 +119,16 @@ class PublicTypeTest {
 	}
 
 	@Test
+	@DisplayName("should execute the function of parent returning a type variable bounded by itself")
+	void shouldExecuteTheFunctionOfParentReturningSelfType() {
+		PublicType instance = new PublicType(new HashMap<>(), 1.0, Optional.empty());
+
+		PublicType result = TestableAbstractCatadioptreExample.self(instance);
+
+		Assertions.assertThat(result).isSameAs(instance);
+	}
+
+	@Test
 	@DisplayName("should execute the function of parent with variable arguments")
 	void shouldExecuteTheFunctionOfParentWithVariableArguments() {
 		Map<String, Double> defaultProperty = new HashMap<>();

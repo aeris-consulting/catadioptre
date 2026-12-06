@@ -1,19 +1,19 @@
 package io.aerisconsulting.catadioptre.test
 
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
 
 @Suppress("kotlin:S1144", "kotlin:S1172")
 class WithGeneric {
 
-    @KTestable
+    @Testable
     private fun filterMap(values: Map<String, Converted>): Map<String, Converted> {
         return values
     }
 
-    @KTestable
+    @Testable
     private fun processGenericStar(spec: Specification<*, Any?, *>): String = "any"
 
-    @KTestable
+    @Testable
     private fun processGenericReferencingItself(spec: Specification<Any?, Any?, out Specification<Any?, Any?, *>>) =
         Unit
 }

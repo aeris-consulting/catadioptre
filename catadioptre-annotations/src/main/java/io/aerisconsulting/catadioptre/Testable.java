@@ -16,32 +16,34 @@ package io.aerisconsulting.catadioptre;
 
 import static java.lang.annotation.RetentionPolicy.SOURCE;
 
-import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
-import java.lang.annotation.Target;
 
 /**
- * Annotation to mark a Java private or protected method or field in order to generate the testing code at compilation
- * time.
+ * Marks a private or protected member, in Java or Kotlin, to generate the proxies accessing it in the tests.
+ *
+ * <p>The proxies match the language of the annotated member: static methods for the Java fields and methods,
+ * extension functions for the Kotlin properties and functions. Other annotated elements are ignored with a warning.</p>
+ *
+ * <p>The annotation declares no target on purpose: Kotlin then applies it to the property itself rather than to its
+ * backing field, which the properties without backing field do not have.</p>
  *
  * @author Eric Jessé
  */
-@Target({ElementType.METHOD, ElementType.FIELD})
 @Retention(SOURCE)
 public @interface Testable {
 
 	/**
-	 * When the annotated element is a property, generates the getter when set to true.
+	 * When the annotated element is a field or a property, generates the getter when set to true.
 	 */
 	boolean getter() default true;
 
 	/**
-	 * When the annotated element is a property, generates the setter when set to true.
+	 * When the annotated element is a field or a property, generates the setter when set to true.
 	 */
 	boolean setter() default true;
 
 	/**
-	 * When the annotated element is a property, generates the clear function when set to true and the type is
+	 * When the annotated element is a field or a property, generates the clear function when set to true and the type is
 	 * nullable.
 	 */
 	boolean clearer() default true;

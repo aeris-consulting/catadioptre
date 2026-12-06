@@ -14,7 +14,7 @@
  */
 package io.aerisconsulting.catadioptre.test
 
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
 
 /**
  * Functions with a variable argument of each primitive type, compiled as a primitive array.
@@ -22,33 +22,33 @@ import io.aerisconsulting.catadioptre.KTestable
 @Suppress("unused", "RedundantSuspendModifier")
 class PrimitiveVarargs {
 
-    @KTestable
+    @Testable
     private fun ints(prefix: String, vararg values: Int): String = prefix + values.joinToString()
 
-    @KTestable
+    @Testable
     private fun longs(vararg values: Long): String = values.joinToString()
 
-    @KTestable
+    @Testable
     private fun shorts(vararg values: Short): String = values.joinToString()
 
-    @KTestable
+    @Testable
     private fun bytes(vararg values: Byte): String = values.joinToString()
 
-    @KTestable
+    @Testable
     private fun doubles(vararg values: Double): String = values.joinToString()
 
-    @KTestable
+    @Testable
     private fun floats(vararg values: Float): String = values.joinToString()
 
-    @KTestable
+    @Testable
     private fun booleans(vararg values: Boolean): String = values.joinToString()
 
-    @KTestable
+    @Testable
     private fun chars(vararg values: Char): String = values.joinToString()
 
-    @KTestable
+    @Testable
     private suspend fun suspendedInts(vararg values: Int): String = values.joinToString()
 
-    @KTestable
+    @Testable
     private fun String.repeatedInts(vararg values: Int): String = this + values.joinToString()
 }

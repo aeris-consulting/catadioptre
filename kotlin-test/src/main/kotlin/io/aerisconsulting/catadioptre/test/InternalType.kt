@@ -14,14 +14,14 @@
  */
 package io.aerisconsulting.catadioptre.test
 
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
 import java.time.Instant
 import java.util.Optional
 
 @Suppress("kotlin:S1144")
 internal class InternalType : AbstractCatadioptreExample<Double, Optional<String>, InternalType>() {
 
-    @KTestable
+    @Testable
     private var defaultProperty: Map<String, Double>? = mutableMapOf("any" to 1.0)
 
     /**
@@ -29,17 +29,17 @@ internal class InternalType : AbstractCatadioptreExample<Double, Optional<String
      * If there is no compilation issue, it means that we surely only generates proxies for the annotated
      * functions.
      */
-    @KTestable
+    @Testable
     private lateinit var privateTypedProperty: PrivateCatadioptreExample
 
     /**
      * This property has no explicit type and is not nullable. It should
      * not generate any compilation error.
      */
-    @KTestable
+    @Testable
     private var untypedInstant = Instant.now()
 
-    @KTestable
+    @Testable
     @Suppress("kotlin:S1144")
     private fun multiplySum(multiplier: Double = 1.0, vararg valuesToSum: Double?): Double {
         return valuesToSum.filterNotNull().sum() * multiplier
@@ -50,7 +50,7 @@ internal class InternalType : AbstractCatadioptreExample<Double, Optional<String
      * If there is no compilation issue, it means that we surely only generates proxies for the annotated
      * functions.
      */
-    @KTestable
+    @Testable
     private fun createListOfPrivateClasses() = listOf(PrivateCatadioptreExample())
 
     private class PrivateCatadioptreExample

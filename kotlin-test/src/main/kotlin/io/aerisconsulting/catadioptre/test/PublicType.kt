@@ -14,22 +14,22 @@
  */
 package io.aerisconsulting.catadioptre.test
 
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
 
 @Suppress("kotlin:S1144", "kotlin:S1172")
 class PublicType {
 
-    @KTestable
+    @Testable
     private fun callMethodWithInternalClass(internalType: InternalType) {
         println("Calling method using a parameter with internal visibility")
     }
 
-    @KTestable
+    @Testable
     private fun callMethodWithListInternalClass(internalType: List<InternalType>, text: String) {
         println("Calling method with generic as a type with internal visibility")
     }
 
-    @KTestable
+    @Testable
     @jakarta.transaction.Transactional // Adds an annotation absent from the test compilation classpath.
     protected fun callMethodThrowingException(example: String) {
         throw IllegalStateException(example)

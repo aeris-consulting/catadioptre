@@ -127,6 +127,10 @@ Catadioptre generates: the tests using them can only run on a JVM.
 - Fixes the call of the Kotlin functions having a variable argument of a primitive type, like `vararg values: Int`.
 - Supports the static members in Java and the members of the Kotlin objects and companion objects. The proxies of
   the static Java members no longer take an instance as parameter.
+- `@Testable` is the single annotation for Java and Kotlin, `@KTestable` becomes its deprecated alias. Each annotated
+  member is processed once, by the processor of its language, also in projects mixing Java and Kotlin sources, which
+  the Gradle plugin configures. `catadioptre-kotlin` depends on `catadioptre-java`, and the Kotlin `Argument` moves to
+  the package `io.aerisconsulting.catadioptre.kotlin`.
 
 ### Version 0.6.5
 
@@ -183,8 +187,6 @@ before the plugin to use KAPT.
 
 We are still in the development phase and improving the library as fast as we can. Here are known limitations:
 
-* There are two different annotations to enable the proxy generation for Java and Kotlin, we plan to consolidate them in
-  the future
 * Integration with Maven is not optimal, it requires a manual configuration of the processor and of the generated
   sources
 * Members in anonymous classes are not supported, and will never be since their type cannot be named in a proxy

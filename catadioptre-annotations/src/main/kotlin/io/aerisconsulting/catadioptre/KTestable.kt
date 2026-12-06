@@ -15,32 +15,13 @@
 package io.aerisconsulting.catadioptre
 
 /**
- * Annotation to mark a Kotlin private or protected function or property in order to generate the testing code
- * at compilation time.
+ * Former annotation to mark a Kotlin private or protected function or property, replaced by [Testable] for Java and
+ * Kotlin.
  *
  * @author Eric Jessé
  */
-@Target(
-    AnnotationTarget.FUNCTION,
-    AnnotationTarget.PROPERTY,
-    AnnotationTarget.FIELD
+@Deprecated(
+    "Use @Testable, which supports Java and Kotlin.",
+    ReplaceWith("Testable", "io.aerisconsulting.catadioptre.Testable")
 )
-@Retention(AnnotationRetention.SOURCE)
-annotation class KTestable(
-
-    /**
-     * When the annotated element is a property or field, generates the getter when set to true.
-     */
-    val getter: Boolean = true,
-
-    /**
-     * When the annotated element is a property or field, generates the setter when set to true.
-     */
-    val setter: Boolean = true,
-
-    /**
-     * When the annotated element is a property or field, generates the clear function when set to true and the type is nullable.
-     */
-    val clearer: Boolean = true
-
-)
+typealias KTestable = Testable

@@ -48,7 +48,7 @@ class JavaVisibilityUtils {
 	 */
 	static boolean canBePublic(final VariableElement variableElement) {
 		final Set<Modifier> collectedModifiers = new HashSet<>();
-		collectVisibilities(variableElement.asType(), collectedModifiers);
+		collectVisibilities(variableElement.asType(), collectedModifiers, new HashSet<>());
 		return !collectedModifiers.contains(Modifier.PRIVATE);
 	}
 
@@ -64,9 +64,10 @@ class JavaVisibilityUtils {
 			// If the class is private, we cannot generate proxy for its methods.
 			collectedModifiers.add(Modifier.PRIVATE);
 		} else {
-			collectVisibilities(methodElement.getReturnType(), collectedModifiers);
+			final Set<Element> visitedTypeVariables = new HashSet<>();
+			collectVisibilities(methodElement.getReturnType(), collectedModifiers, visitedTypeVariables);
 			for (final VariableElement parameter : methodElement.getParameters()) {
-				collectVisibilities(parameter.asType(), collectedModifiers);
+				collectVisibilities(parameter.asType(), collectedModifiers, visitedTypeVariables);
 			}
 		}
 	}
@@ -76,20 +77,25 @@ class JavaVisibilityUtils {
 	 *
 	 * @param type the type to inspect
 	 * @param collectedModifiers the set containing the collected modifiers
+	 * @param visitedTypeVariables the type variables already visited
 	 */
-	private static void collectVisibilities(final TypeMirror type, final Set<Modifier> collectedModifiers) {
+	private static void collectVisibilities(final TypeMirror type, final Set<Modifier> collectedModifiers,
+			final Set<Element> visitedTypeVariables) {
 		if (type instanceof PrimitiveType) {
 			collectedModifiers.add(Modifier.PUBLIC);
 		} else if (type instanceof ArrayType) {
-			collectVisibilities(((ArrayType) type).getComponentType(), collectedModifiers);
+			collectVisibilities(((ArrayType) type).getComponentType(), collectedModifiers, visitedTypeVariables);
 		} else if (type instanceof DeclaredType) {
-			collectVisibilities((DeclaredType) type, collectedModifiers);
+			collectVisibilities((DeclaredType) type, collectedModifiers, visitedTypeVariables);
 		} else if (type instanceof TypeVariable) {
-			collectVisibilities(((TypeVariable) type).getUpperBound(), collectedModifiers);
+			// A type variable bounded by a type referencing itself is visited once, to avoid infinite loops.
+			if (visitedTypeVariables.add(((TypeVariable) type).asElement())) {
+				collectVisibilities(((TypeVariable) type).getUpperBound(), collectedModifiers, visitedTypeVariables);
+			}
 		} else if (type instanceof WildcardType) {
 			final WildcardType wildcardType = (WildcardType) type;
 			if (wildcardType.getExtendsBound() != null) {
-				collectVisibilities(wildcardType.getExtendsBound(), collectedModifiers);
+				collectVisibilities(wildcardType.getExtendsBound(), collectedModifiers, visitedTypeVariables);
 			}
 		} else if (!(type instanceof NoType)) {
 			throw new IllegalArgumentException("Not supported type: " + type + " being a " + type.getClass());
@@ -101,8 +107,10 @@ class JavaVisibilityUtils {
 	 *
 	 * @param type the type to inspect
 	 * @param collectedModifiers the set containing the collected modifiers
+	 * @param visitedTypeVariables the type variables already visited
 	 */
-	private static void collectVisibilities(final DeclaredType type, final Set<Modifier> collectedModifiers) {
+	private static void collectVisibilities(final DeclaredType type, final Set<Modifier> collectedModifiers,
+			final Set<Element> visitedTypeVariables) {
 		final Element element = type.asElement();
 		if (element.getModifiers().contains(Modifier.PRIVATE)) {
 			collectedModifiers.add(Modifier.PRIVATE);
@@ -110,7 +118,7 @@ class JavaVisibilityUtils {
 			collectedModifiers.add(Modifier.PUBLIC);
 		}
 		for (final TypeMirror typeArgument : type.getTypeArguments()) {
-			collectVisibilities(typeArgument, collectedModifiers);
+			collectVisibilities(typeArgument, collectedModifiers, visitedTypeVariables);
 		}
 	}
 

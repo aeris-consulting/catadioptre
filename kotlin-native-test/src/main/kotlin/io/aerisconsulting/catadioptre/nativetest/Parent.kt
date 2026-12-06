@@ -14,14 +14,14 @@
  */
 package io.aerisconsulting.catadioptre.nativetest
 
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
 
 /**
  * Class declaring a member accessed through an instance of a subclass.
  */
 open class Parent {
 
-    @KTestable
+    @Testable
     private var inheritedName: String = "parent"
 
 }

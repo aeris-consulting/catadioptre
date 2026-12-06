@@ -1,5 +1,5 @@
 /*
- * Copyright 2021 AERIS-Consulting e.U.
+ * Copyright 2026 AERIS-Consulting e.U.
  *
  * AERIS-Consulting e.U. licenses this file to you under the Apache License, version 2.0 (the
  * "License"); you may not use this file except in compliance with the License. You may obtain a
@@ -12,11 +12,19 @@
  * or implied. See the License for the specific language governing permissions and limitations under
  * the License.
  */
-package io.aerisconsulting.catadioptre
+package io.aerisconsulting.catadioptre.test
+
+import io.aerisconsulting.catadioptre.KTestable
 
 /**
- * Catadioptre exception that encapsulates checked and unchecked exceptions thrown when invoking original methods.
- *
- * @author Gabriel Moraes
+ * Class still using the deprecated alias of the annotation.
  */
-class CatadioptreOriginalCauseException(cause: Throwable?) : RuntimeException(cause)
+@Suppress("unused", "DEPRECATION")
+class DeprecatedAnnotation(@KTestable private val initial: Int) {
+
+    @KTestable(setter = false)
+    private var count: Int = initial
+
+    @KTestable
+    private fun increment(): Int = ++count
+}

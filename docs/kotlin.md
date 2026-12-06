@@ -186,15 +186,17 @@ With Maven, the processor also writes the GraalVM reachability metadata of the p
 
 ### Annotate the code
 
-Then, simply add the `@KTestable` annotation on the private members and compile the class:
+Then, simply add the `@Testable` annotation on the private members and compile the class. The same annotation is
+used in Java and Kotlin: the proxies of a Kotlin class are extension functions, the ones of a Java class of the same
+project are static methods, as described for [Java](java.md).
 
 ```kotlin
 class CatadioptreExample {
 
-    @KTestable
+    @Testable
     private var configuration: Map<String, Double>? = mutableMapOf("any" to 1.0)
 
-    @KTestable
+    @Testable
     private fun multiplySum(multiplier: Double = 1.0, vararg valuesToSum: Double?): Double {
         return valuesToSum.filterNotNull().sum() * multiplier
     }
@@ -226,10 +228,10 @@ Their proxies take the extension receiver as first parameter:
 ```kotlin
 class CatadioptreExample {
 
-    @KTestable
+    @Testable
     private fun String.repeatTwice(separator: String): String = "$this$separator$this"
 
-    @KTestable
+    @Testable
     private var String.counter: Int?
         get() = counters[this]
         set(value) { counters[this] = value }
@@ -251,6 +253,16 @@ Immutable extension properties have no backing field, so only the proxy to read 
 
 Members of anonymous classes are not supported and will never be, because their type cannot be named in a proxy.
 
+### Migrating from @KTestable
+
+`@KTestable` is now a deprecated alias of `@Testable`, which keeps the existing code compiling until the next major
+version. Replace the annotation and its import `io.aerisconsulting.catadioptre.KTestable` by
+`io.aerisconsulting.catadioptre.Testable`: the generated proxies do not change.
+
+The class `Argument` of the Kotlin reflection utils moved to the package `io.aerisconsulting.catadioptre.kotlin`,
+because `catadioptre-kotlin` now depends on `catadioptre-java`, whose `Argument` has the same name. The code using
+`named`, `namedNull`, `nullOf`, `omitted` or `vararg` is not affected.
+
 ### Objects and companion objects
 
 The members of the object declarations and of the companion objects can be annotated as well. Their proxies are
@@ -259,10 +271,10 @@ extension functions of the object, called like its own members:
 ```kotlin
 object Registry {
 
-    @KTestable
+    @Testable
     private var lastName: String? = null
 
-    @KTestable
+    @Testable
     private fun register(name: String): Int = TODO()
 }
 
@@ -270,7 +282,7 @@ class CatadioptreExample {
 
     companion object {
 
-        @KTestable
+        @Testable
         private fun twice(value: Int): Int = value * 2
     }
 }

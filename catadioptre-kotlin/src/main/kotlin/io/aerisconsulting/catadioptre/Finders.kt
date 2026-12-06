@@ -14,6 +14,7 @@
  */
 package io.aerisconsulting.catadioptre
 
+import io.aerisconsulting.catadioptre.kotlin.Argument
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
 import kotlin.reflect.KParameter

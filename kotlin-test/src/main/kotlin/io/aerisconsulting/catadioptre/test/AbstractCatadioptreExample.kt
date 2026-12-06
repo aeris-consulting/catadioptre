@@ -14,35 +14,35 @@
  */
 package io.aerisconsulting.catadioptre.test
 
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
 
 abstract class AbstractCatadioptreExample<T : Number, V : Any, SELF : AbstractCatadioptreExample<T, V, SELF>> :
     CatadioptreInterface<T> {
 
-    @KTestable
+    @Testable
     private var defaultArgumentTypedProperty: T? = null
 
-    @KTestable
+    @Testable
     private var defaultArgumentTypedProperty2: V? = null
 
     private var defaultDivider: Double = 1.0
 
-    @KTestable
+    @Testable
     private fun self(): SELF {
         return this as SELF
     }
 
-    @KTestable
+    @Testable
     @Suppress("kotlin:S1144")
     private suspend fun divideSum(divider: Double = defaultDivider, vararg valuesToSum: Double?): Double {
         return valuesToSum.filterNotNull().sum() / divider
     }
 
-    @KTestable
+    @Testable
     @Suppress("kotlin:S1144")
     private fun getAnything() = 123
 
-    @KTestable
+    @Testable
     @Suppress("kotlin:S1144")
     private fun <W : Number> sumAsDouble(part1: T, part2: W): Double {
         return part1.toDouble() + part2.toDouble()
@@ -50,7 +50,7 @@ abstract class AbstractCatadioptreExample<T : Number, V : Any, SELF : AbstractCa
 
     companion object {
 
-        @KTestable
+        @Testable
         @Suppress("kotlin:S1144")
         private fun returnTwo() = 2.0
 

@@ -12,8 +12,9 @@
  * or implied. See the License for the specific language governing permissions and limitations under
  * the License.
  */
-package io.aerisconsulting.catadioptre
+package io.aerisconsulting.catadioptre.kotlin
 
+import io.aerisconsulting.catadioptre.Parameter
 import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
 
