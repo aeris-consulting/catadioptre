@@ -85,21 +85,24 @@ internal data class ProxyProperty(
  * The generated API is the same, whatever the processor reading the source code is.
  *
  * The GraalVM reachability metadata is written together with the proxies, to run the tests in a native image.
- * The Kotlin reflection reads all the members of the declaring class and its superclasses, which are then all declared.
+ * The Kotlin reflection reads all the members of the declaring class and of the [relatedTypes], which are then all
+ * declared.
  *
  * @property declaringClass class declaring the invisible members
- * @property superclasses binary names of the superclasses of [declaringClass], excluding [Any]
+ * @property relatedTypes binary names of the superclasses of [declaringClass], excluding [Any], and of the class
+ * enclosing [declaringClass] when it is a companion object, since it holds the backing fields of its properties
  *
  * @author Eric Jessé
  */
 internal class ProxyGenerator(
     private val declaringClass: ClassName,
-    private val superclasses: List<String>
+    private val relatedTypes: List<String>
 ) {
 
     private val file = FileSpec.builder(
         "${declaringClass.packageName}.catadioptre",
-        "Testable" + declaringClass.simpleName
+        // The names of the enclosing classes avoid conflicts between nested classes, like the companion objects.
+        "Testable" + declaringClass.simpleNames.joinToString("")
     )
 
     private var empty = true
@@ -207,7 +210,7 @@ internal class ProxyGenerator(
         if (!empty) {
             file.build().writeTo(directory)
             val metadata = ReflectionMetadata()
-            (listOf(declaringClass.reflectionName()) + superclasses).forEach { metadata.type(it).allDeclaredMembers() }
+            (listOf(declaringClass.reflectionName()) + relatedTypes).forEach { metadata.type(it).allDeclaredMembers() }
             metadata.writeTo(ReflectionMetadata.resourcesDirectoryOf(directory), declaringClass.reflectionName())
         }
     }

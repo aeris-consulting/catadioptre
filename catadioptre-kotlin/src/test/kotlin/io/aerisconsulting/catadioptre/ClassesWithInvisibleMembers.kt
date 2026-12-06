@@ -127,3 +127,28 @@ class MemberExtensionsObject : ParentMemberExtensionsObject() {
         get() = length * factor
 
 }
+
+@Suppress("unused", "RedundantSuspendModifier")
+object SingletonWithInvisibleMembers {
+
+    private var value: String? = "initial"
+
+    private val constant: Int = 42
+
+    private fun twice(input: Int): Int = input * 2
+
+    private suspend fun suspendedTwice(input: Int): Int = input * 2
+
+}
+
+@Suppress("unused")
+class ClassWithInvisibleCompanionMembers {
+
+    companion object {
+
+        private var value: String? = "companion"
+
+        private fun twice(input: Int): Int = input * 2
+
+    }
+}

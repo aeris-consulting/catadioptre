@@ -46,6 +46,7 @@ import javax.annotation.processing.SupportedOptions
 import javax.lang.model.SourceVersion
 import javax.lang.model.element.ElementKind
 import javax.lang.model.element.ExecutableElement
+import javax.lang.model.element.Modifier
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
@@ -83,6 +84,9 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
 
         // Property pointing to the folder where Kapt generates sources.
         const val KAPT_KOTLIN_GENERATED_OPTION_NAME = "kapt.kotlin.generated"
+
+        // Suffix of the synthetic methods holding the annotations of the properties.
+        private const val ANNOTATIONS_HOLDER_SUFFIX = "\$annotations"
 
         private val KOTLIN_COMPARATOR = ClassName.bestGuess("kotlin.Comparator")
 
@@ -148,16 +152,22 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
                     lenient = true,
                     classInspector = classInspector
                 )
-                if (typeSpec.isCompanion || typeSpec.kind == TypeSpec.Kind.OBJECT) {
-                    processingEnv.messager.printMessage(
-                        Diagnostic.Kind.WARNING,
-                        "No Catadioptre proxy could be generated for the members of ${enclosingElement.asClassName()}, because object types are not supported yet."
-                    )
-                } else {
-                    val generator = ProxyGenerator(enclosingElement.asClassName(), superclassesOf(enclosingElement))
-                    generatesProxyMethods(enclosingElement, typeSpec, elements, generator)
-                    generator.writeTo(generatedDir)
+                // The static functions of the classes that are not objects are the bridges generated with @JvmStatic
+                // for the functions of their companion object, whose proxies are generated from the companion object.
+                // The synthetic methods holding the annotations of the properties are static as well, and are kept.
+                val proxiedElements = elements.filterNot {
+                    typeSpec.kind != TypeSpec.Kind.OBJECT && Modifier.STATIC in it.modifiers
+                            && !it.simpleName.endsWith(ANNOTATIONS_HOLDER_SUFFIX)
                 }
+                // The backing fields of the properties of a companion object are declared in its enclosing class.
+                val enclosingClass = (enclosingElement.enclosingElement as? TypeElement)?.takeIf { typeSpec.isCompanion }
+                val generator = ProxyGenerator(
+                    enclosingElement.asClassName(),
+                    superclassesOf(enclosingElement)
+                            + listOfNotNull(enclosingClass?.let { elementUtils.getBinaryName(it).toString() })
+                )
+                generatesProxyMethods(enclosingElement, typeSpec, proxiedElements, generator)
+                generator.writeTo(generatedDir)
             }
 
         return true
@@ -229,7 +239,8 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
             if (visibility != KModifier.PRIVATE) {
                 val annotation = element.getAnnotation(KTestable::class.java)
                 // An extension property has no backing field, it can only be written when mutable.
-                val writable = receiverType == null || propSpec.mutable
+                // The backing fields of the properties of objects are static and final for the immutable properties.
+                val writable = propSpec.mutable || (receiverType == null && typeSpec.kind != TypeSpec.Kind.OBJECT)
                 generator.add(
                     ProxyProperty(
                         name = propSpec.name,

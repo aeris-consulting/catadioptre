@@ -42,10 +42,13 @@ internal class KotlinSpecificationUtils(
         enclosingElement: TypeSpec,
         getter: ExecutableElement
     ): PropertySpec? {
-        val mayBePropertyName = getter.simpleName.toString().substringAfter("get")
-            .substringBefore("$").replaceFirstChar { it.lowercase(Locale.getDefault()) }
-        return mayBePropertyName.takeIf { it.isNotBlank() && getter.returnType != unitType }?.let { propertyName ->
-            val candidates = enclosingElement.propertySpecs.filter { it.name == propertyName }
+        // The JVM name of the getter is the name of the property with the first character in upper case,
+        // which cannot be reverted for the names starting with several upper case characters, like constants.
+        val capitalizedPropertyName = getter.simpleName.toString().substringAfter("get").substringBefore("$")
+        return capitalizedPropertyName.takeIf { it.isNotBlank() && getter.returnType != unitType }?.let { jvmName ->
+            val candidates = enclosingElement.propertySpecs.filter {
+                it.name.replaceFirstChar { char -> char.titlecase(Locale.ROOT) } == jvmName
+            }
             if (candidates.size <= 1) {
                 candidates.firstOrNull()
             } else {

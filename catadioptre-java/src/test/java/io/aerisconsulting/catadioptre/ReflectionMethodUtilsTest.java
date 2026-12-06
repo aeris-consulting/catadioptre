@@ -148,4 +148,13 @@ class ReflectionMethodUtilsTest {
 		// then
 		Assertions.assertEquals("the value", result);
 	}
+
+	@Test
+	void shouldExecuteAnInheritedPrivateStaticMethod() {
+		// when
+		int result = ReflectionMethodUtils.executeInvisibleStatic(ReflectionUtilsObject.class, "staticMultiply", 6, 7);
+
+		// then
+		Assertions.assertEquals(42, result);
+	}
 }

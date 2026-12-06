@@ -23,6 +23,14 @@ import java.util.List;
 public class Counter extends Parent {
 
     @Testable
+    private static String prefix = "#";
+
+    @Testable
+    private static String format(final int value) {
+        return prefix + value;
+    }
+
+    @Testable
     private final int initial;
 
     @Testable

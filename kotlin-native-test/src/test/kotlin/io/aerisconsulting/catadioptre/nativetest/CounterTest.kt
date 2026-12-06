@@ -18,6 +18,10 @@ import io.aerisconsulting.catadioptre.nativetest.catadioptre.add
 import io.aerisconsulting.catadioptre.nativetest.catadioptre.addLater
 import io.aerisconsulting.catadioptre.nativetest.catadioptre.clearLabel
 import io.aerisconsulting.catadioptre.nativetest.catadioptre.count
+import io.aerisconsulting.catadioptre.nativetest.catadioptre.created
+import io.aerisconsulting.catadioptre.nativetest.catadioptre.describe
+import io.aerisconsulting.catadioptre.nativetest.catadioptre.mode
+import io.aerisconsulting.catadioptre.nativetest.catadioptre.modeLength
 import io.aerisconsulting.catadioptre.nativetest.catadioptre.decorate
 import io.aerisconsulting.catadioptre.nativetest.catadioptre.inheritedName
 import io.aerisconsulting.catadioptre.nativetest.catadioptre.initial
@@ -66,6 +70,17 @@ internal class CounterTest {
         assertEquals(10, counter.addLater(4))
         counter.reset()
         assertEquals(2, counter.count())
+    }
+
+    @Test
+    fun `should access the private members of a companion object and of an object`() {
+        assertSame(Counter, Counter.created(3))
+        assertEquals(3, Counter.created())
+        assertEquals("#2", Counter.describe(2))
+
+        Settings.mode("native")
+        assertEquals("native", Settings.mode())
+        assertEquals(6, Settings.modeLength())
     }
 
     @Test

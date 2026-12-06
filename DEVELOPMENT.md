@@ -94,3 +94,24 @@ folder `docs`.
   which is not an `Array<*>`. `DynamicCall.getArgument` passes the received array as is when it has the type of the
   parameter, and otherwise copies its elements, primitive arrays included, into an array of the parameter type.
 - `PrimitiveVarargsTest` in `kotlin-test` covers the eight primitive types through the proxies, with KSP and KAPT.
+
+## Static members and Kotlin objects (CAT-15)
+
+- Java: the proxies of static members take no instance and no class type variable. Static getters, setters and
+  clearers call `ReflectionFieldUtils.getStaticField/setStaticField/clearStaticField`, static methods call
+  `ReflectionMethodUtils.executeInvisibleStatic`. Static setters return nothing. A static final field only gets a
+  getter, since reflection cannot write it.
+- Java varargs utilities: a single array argument is cast to `Object` in the generated call, otherwise it would be
+  spread into the `Object...` parameter. This also fixes instance methods with a single array parameter.
+- Kotlin: the members of `object` declarations and companion objects are proxied as extensions of the object. The
+  file of a nested declaration is named after all its simple names (`TestableCounterCompanion`), to avoid clashes.
+- The backing fields of object properties are static: `DynamicSetter` and `getProperty` use the Java field with a
+  null receiver, because `kotlin-reflect` callables then expect no receiver. The immutable properties of objects only
+  get a getter, their static final backing field cannot be written.
+- Companion properties have their backing fields in the enclosing class: it is added to the related types of the
+  reachability metadata.
+- KAPT: the `@JvmStatic` bridges of a companion are static methods of the enclosing class, annotated as well. Static
+  elements of non-object classes are ignored, except the `get<Name>$annotations` holders. `findProperty` compares the
+  capitalized property names, to resolve `const val` like `LIMIT` from `getLIMIT$annotations`.
+- Tests: `StaticMembersTest` in `java-test`, `SingletonsTest` in `kotlin-test` and `kotlin-kapt-test`, and the
+  native test modules.

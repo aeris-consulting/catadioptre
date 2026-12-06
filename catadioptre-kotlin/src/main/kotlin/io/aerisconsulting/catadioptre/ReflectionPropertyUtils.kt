@@ -14,10 +14,12 @@
  */
 package io.aerisconsulting.catadioptre
 
+import java.lang.reflect.Modifier
 import kotlin.reflect.KMutableProperty2
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty2
 import kotlin.reflect.jvm.isAccessible
+import kotlin.reflect.jvm.javaField
 
 /**
  * Sets [value] in the property or field called [propertyName] of the instance.
@@ -73,7 +75,14 @@ infix fun <T> Any.getProperty(propertyName: String): T {
     val property = findProperty<T>(this::class, propertyName)
     return if (property is KProperty<*>) {
         property.isAccessible = true
-        property.getter.call(this) as T
+        val field = property.javaField
+        if (field != null && Modifier.isStatic(field.modifiers)) {
+            // The private properties of the objects without accessors are static fields, that the Kotlin reflection
+            // expects to be read without the instance of the object.
+            field.get(null) as T
+        } else {
+            property.getter.call(this) as T
+        }
     } else {
         throw IllegalArgumentException("The property $propertyName could not be found")
     }

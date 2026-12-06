@@ -389,4 +389,15 @@ internal class ReflectionFunctionUtilsTest {
         assertThat(exception).isInstanceOf(IllegalArgumentException::class)
             .prop(IllegalArgumentException::message).isEqualTo("This is the exception")
     }
+
+    @Test
+    internal fun `should execute the functions of an object and of a companion object`() = runBlocking {
+        val twice: Int = SingletonWithInvisibleMembers.invokeInvisible("twice", 21)
+        val suspendedTwice: Int = SingletonWithInvisibleMembers.coInvokeInvisible("suspendedTwice", 21)
+        val companionTwice: Int = ClassWithInvisibleCompanionMembers.invokeInvisible("twice", 21)
+
+        assertThat(twice).isEqualTo(42)
+        assertThat(suspendedTwice).isEqualTo(42)
+        assertThat(companionTwice).isEqualTo(42)
+    }
 }

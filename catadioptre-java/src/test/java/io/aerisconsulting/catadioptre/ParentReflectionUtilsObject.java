@@ -30,4 +30,10 @@ public class ParentReflectionUtilsObject {
 	private double divideSum(double divider, Number... values) {
 		return Arrays.stream(values).filter(Objects::nonNull).mapToDouble(i -> i.doubleValue()).sum() / divider;
 	}
+
+	private static String staticValue = "static";
+
+	private static int staticMultiply(int left, int right) {
+		return left * right;
+	}
 }

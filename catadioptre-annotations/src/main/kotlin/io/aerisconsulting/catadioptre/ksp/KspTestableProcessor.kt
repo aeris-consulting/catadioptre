@@ -101,11 +101,6 @@ internal class KspTestableProcessor(
                     members.forEach {
                         logger.warn("[Catadioptre] No proxy could be generated for ${it.qualifiedName?.asString()}, because only the members of classes are supported", it)
                     }
-                } else if (parent.classKind == ClassKind.OBJECT) {
-                    logger.warn(
-                        "No Catadioptre proxy could be generated for the members of ${parent.qualifiedName?.asString()}, because object types are not supported yet.",
-                        parent
-                    )
                 } else {
                     generateProxies(parent, members)
                 }
@@ -122,7 +117,15 @@ internal class KspTestableProcessor(
         }
         val classVisibility = visibilityOf(declaringClass)
 
-        val generator = ProxyGenerator(declaringClass.toClassName(), superclassesOf(declaringClass))
+        val enclosingClass = (declaringClass.parentDeclaration as? KSClassDeclaration)
+            ?.takeIf { declaringClass.isCompanionObject }
+        val generator = ProxyGenerator(
+            declaringClass.toClassName(),
+            superclassesOf(declaringClass) + listOfNotNull(enclosingClass?.toClassName()?.reflectionName())
+        )
+        // The backing fields of the properties of objects are static and final for the immutable properties,
+        // and cannot be written.
+        val singleton = declaringClass.classKind == ClassKind.OBJECT
         members.filterIsInstance<KSFunctionDeclaration>().forEach { function ->
             val typeResolver = function.typeParameters.toTypeParameterResolver(classTypeResolver)
             val visibility = lowestVisibility(
@@ -170,6 +173,8 @@ internal class KspTestableProcessor(
                     it.annotationType.resolve().declaration.qualifiedName?.asString() == ANNOTATION_CLASS_NAME
                 }
                 val flags = annotation.arguments.associate { it.name?.asString() to it.value }
+                // An extension property has no backing field, it can only be written when mutable.
+                val writable = property.isMutable || (property.extensionReceiver == null && !singleton)
                 generator.add(
                     ProxyProperty(
                         name = property.simpleName.asString(),
@@ -178,9 +183,8 @@ internal class KspTestableProcessor(
                         type = property.type.toTypeName(typeResolver),
                         visibility = visibility,
                         getter = flags["getter"] as? Boolean ?: true,
-                        // An extension property has no backing field, it can only be written when mutable.
-                        setter = (flags["setter"] as? Boolean ?: true) && (property.extensionReceiver == null || property.isMutable),
-                        clearer = (flags["clearer"] as? Boolean ?: true) && (property.extensionReceiver == null || property.isMutable),
+                        setter = (flags["setter"] as? Boolean ?: true) && writable,
+                        clearer = (flags["clearer"] as? Boolean ?: true) && writable,
                         extensionReceiver = property.extensionReceiver?.toTypeName(typeResolver)
                     )
                 )
