@@ -21,7 +21,7 @@ import org.gradle.process.CommandLineArgumentProvider;
 
 /**
  * KSP argument providing the directory where the Catadioptre symbol processor writes the proxies,
- * declared as output of the KSP tasks.
+ * declared as output of the KSP tasks, together with the one of the generated test resources.
  *
  * @author Eric Jessé
  */
@@ -39,6 +39,15 @@ public abstract class CatadioptreKspArguments implements CommandLineArgumentProv
      */
     @OutputDirectory
     public abstract DirectoryProperty getGeneratedDirectory();
+
+    /**
+     * Directory where the symbol processor writes the GraalVM reachability metadata of the proxies, next to
+     * {@link #getGeneratedDirectory()}, declared as an output of the KSP task to be cached.
+     *
+     * @return the directory of the generated test resources
+     */
+    @OutputDirectory
+    public abstract DirectoryProperty getGeneratedResourcesDirectory();
 
     @Override
     public Iterable<String> asArguments() {

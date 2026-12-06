@@ -122,7 +122,7 @@ internal class KspTestableProcessor(
         }
         val classVisibility = visibilityOf(declaringClass)
 
-        val generator = ProxyGenerator(declaringClass.toClassName())
+        val generator = ProxyGenerator(declaringClass.toClassName(), superclassesOf(declaringClass))
         members.filterIsInstance<KSFunctionDeclaration>().forEach { function ->
             val typeResolver = function.typeParameters.toTypeParameterResolver(classTypeResolver)
             val visibility = lowestVisibility(
@@ -187,6 +187,20 @@ internal class KspTestableProcessor(
             }
         }
         generator.writeTo(File(generatedDirectory!!))
+    }
+
+    /**
+     * Lists the binary names of the superclasses of [declaration], from the closest one, excluding [Any].
+     */
+    private fun superclassesOf(declaration: KSClassDeclaration): List<String> {
+        return generateSequence(declaration) { current ->
+            current.superTypes.map { it.resolve().declaration }
+                .filterIsInstance<KSClassDeclaration>()
+                .firstOrNull { it.classKind == ClassKind.CLASS }
+        }.drop(1)
+            .map { it.toClassName().reflectionName() }
+            .filterNot { it == "kotlin.Any" || it == "java.lang.Object" }
+            .toList()
     }
 
     /**

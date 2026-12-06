@@ -50,6 +50,8 @@ final class TestProject {
             "    }",
             "    def relative = { File file -> projectDir.toPath().relativize(file.toPath()).toString().replace('\\\\', '/') }",
             "    sourceSets.test.java.srcDirs.each { lines << \"testSource=${relative(it)}\" }",
+            "    sourceSets.test.resources.srcDirs.each { lines << \"testResource=${relative(it)}\" }",
+            "    sourceSets.main.resources.srcDirs.each { lines << \"mainResource=${relative(it)}\" }",
             "    if (project.extensions.findByName('kotlin') != null) {",
             "        kotlin.sourceSets.test.kotlin.srcDirs.each { lines << \"testSource=${relative(it)}\" }",
             "    }",

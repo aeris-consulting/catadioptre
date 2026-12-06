@@ -17,6 +17,8 @@ package io.aerisconsulting.catadioptre.gradle;
 import static io.aerisconsulting.catadioptre.gradle.CatadioptrePlugin.KAPT_PROXIES_DIRECTORY;
 import static io.aerisconsulting.catadioptre.gradle.CatadioptrePlugin.KSP_PROXIES_DIRECTORY;
 import static io.aerisconsulting.catadioptre.gradle.CatadioptrePlugin.PROXIES_OUTPUT_PROPERTY;
+import static io.aerisconsulting.catadioptre.gradle.CatadioptrePlugin.RESOURCES_OUTPUT_PROPERTY;
+import static io.aerisconsulting.catadioptre.gradle.CatadioptrePlugin.addTestResources;
 
 import com.google.devtools.ksp.gradle.KspExtension;
 import org.gradle.api.Project;
@@ -44,7 +46,8 @@ final class KotlinConfiguration {
         final Provider<Directory> proxies = project.getLayout().getBuildDirectory().dir(KSP_PROXIES_DIRECTORY);
         final CatadioptreKspArguments arguments = project.getObjects().newInstance(CatadioptreKspArguments.class);
         arguments.getGeneratedDirectory().set(proxies);
-        // The directory is an output of the KSP tasks, since the arguments provider declares it.
+        arguments.getGeneratedResourcesDirectory().set(addTestResources(project, KSP_PROXIES_DIRECTORY, "kspKotlin"));
+        // The directories are outputs of the KSP tasks, since the arguments provider declares them.
         project.getExtensions().getByType(KspExtension.class).arg(arguments);
         addToTestSources(project, proxies);
     }
@@ -56,9 +59,11 @@ final class KotlinConfiguration {
         project.getDependencies().addProvider("kapt", annotations);
 
         final Provider<Directory> proxies = project.getLayout().getBuildDirectory().dir(KAPT_PROXIES_DIRECTORY);
-        project.getTasks().matching(task -> task.getName().equals("kaptKotlin")).configureEach(task ->
-                task.getOutputs().dir(proxies).withPropertyName(PROXIES_OUTPUT_PROPERTY)
-        );
+        final Provider<Directory> resources = addTestResources(project, KAPT_PROXIES_DIRECTORY, "kaptKotlin");
+        project.getTasks().matching(task -> task.getName().equals("kaptKotlin")).configureEach(task -> {
+            task.getOutputs().dir(proxies).withPropertyName(PROXIES_OUTPUT_PROPERTY);
+            task.getOutputs().dir(resources).withPropertyName(RESOURCES_OUTPUT_PROPERTY);
+        });
         addToTestSources(project, proxies);
     }
 

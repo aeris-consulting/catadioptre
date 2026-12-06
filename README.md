@@ -31,6 +31,7 @@ Kotlin 2.0 and do not force the projects to upgrade Kotlin.
 Generates the Kotlin proxy functions with KSP as well and supports the Kotlin member extensions.
 Provides a Gradle plugin, published on the Gradle Plugin Portal, to configure Catadioptre in one line, with the
 version of the libraries that can be overridden.
+Generates the GraalVM reachability metadata of the proxies, to run the tests in a native image.
 
 ### Version 0.6
 

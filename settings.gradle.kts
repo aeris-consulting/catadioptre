@@ -32,6 +32,11 @@ include("kotlin-test")
 include("kotlin-kapt-test")
 include("java-test")
 
+// Modules running the tests with the proxies in a GraalVM native image, with the task nativeTest.
+include("java-native-test")
+include("kotlin-native-test")
+include("kotlin-kapt-native-test")
+
 include("examples:catadioptre-kotlin-gradle-kotlin-dsl-example")
 include("examples:catadioptre-kotlin-gradle-groovy-dsl-example")
 

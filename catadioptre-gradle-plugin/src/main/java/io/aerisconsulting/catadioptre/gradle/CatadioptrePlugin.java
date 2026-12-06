@@ -74,6 +74,13 @@ public class CatadioptrePlugin implements Plugin<Project> {
 
     static final String PROXIES_OUTPUT_PROPERTY = "catadioptreProxies";
 
+    static final String RESOURCES_OUTPUT_PROPERTY = "catadioptreResources";
+
+    /**
+     * Suffix of the directory where the processors write the GraalVM reachability metadata of the proxies,
+     * next to the directory of the proxies.
+     */
+    private static final String RESOURCES_DIRECTORY_SUFFIX = "-resources";
 
     @Override
     public void apply(final Project project) {
@@ -119,10 +126,30 @@ public class CatadioptrePlugin implements Plugin<Project> {
         dependencies.addProvider("testImplementation", libraries.of("catadioptre-java"));
 
         final Provider<Directory> proxies = project.getLayout().getBuildDirectory().dir(JAVA_PROXIES_DIRECTORY);
+        final Provider<Directory> resources = addTestResources(project, JAVA_PROXIES_DIRECTORY, "compileJava");
         project.getExtensions().getByType(SourceSetContainer.class).getByName("test").getJava().srcDir(proxies);
-        project.getTasks().named("compileJava").configure(task ->
-                task.getOutputs().dir(proxies).withPropertyName(PROXIES_OUTPUT_PROPERTY)
-        );
+        project.getTasks().named("compileJava").configure(task -> {
+            task.getOutputs().dir(proxies).withPropertyName(PROXIES_OUTPUT_PROPERTY);
+            task.getOutputs().dir(resources).withPropertyName(RESOURCES_OUTPUT_PROPERTY);
+        });
+    }
+
+    /**
+     * Adds the directory where the processor writes the GraalVM reachability metadata of the proxies to the test
+     * resources, so that the tests can run in a native image, without adding it to the main resources.
+     *
+     * @param project          the configured project
+     * @param proxiesDirectory the directory of the proxies, relative to the build directory
+     * @param processingTask   the name of the task running the processor, which generates the resources
+     * @return the directory of the generated resources
+     */
+    static Provider<Directory> addTestResources(final Project project, final String proxiesDirectory,
+                                                final String processingTask) {
+        final Provider<Directory> resources =
+                project.getLayout().getBuildDirectory().dir(proxiesDirectory + RESOURCES_DIRECTORY_SUFFIX);
+        project.getExtensions().getByType(SourceSetContainer.class).getByName("test").getResources()
+                .srcDir(project.files(resources).builtBy(processingTask));
+        return resources;
     }
 
     /**

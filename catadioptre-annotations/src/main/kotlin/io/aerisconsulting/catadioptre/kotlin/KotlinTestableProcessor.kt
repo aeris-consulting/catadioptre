@@ -154,13 +154,24 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
                         "No Catadioptre proxy could be generated for the members of ${enclosingElement.asClassName()}, because object types are not supported yet."
                     )
                 } else {
-                    val generator = ProxyGenerator(enclosingElement.asClassName())
+                    val generator = ProxyGenerator(enclosingElement.asClassName(), superclassesOf(enclosingElement))
                     generatesProxyMethods(enclosingElement, typeSpec, elements, generator)
                     generator.writeTo(generatedDir)
                 }
             }
 
         return true
+    }
+
+    /**
+     * Lists the binary names of the superclasses of [type], from the closest one, excluding [Object].
+     */
+    private fun superclassesOf(type: TypeElement): List<String> {
+        return generateSequence(type) { (typeUtils.asElement(it.superclass) as? TypeElement) }
+            .drop(1)
+            .map { elementUtils.getBinaryName(it).toString() }
+            .filterNot { it == Object::class.java.name }
+            .toList()
     }
 
     /**

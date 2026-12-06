@@ -55,8 +55,10 @@ class CatadioptrePluginTest {
                 "dependency:annotationProcessor=catadioptre-annotations:" + PLUGIN_VERSION,
                 "dependency:testImplementation=catadioptre-java:" + PLUGIN_VERSION,
                 "testSource=build/generated/sources/annotationProcessor/java/catadioptre",
-                "output:compileJava=build/generated/sources/annotationProcessor/java/catadioptre"
-        ).noneMatch(line -> line.contains("catadioptre-kotlin"));
+                "output:compileJava=build/generated/sources/annotationProcessor/java/catadioptre",
+                "testResource=build/generated/sources/annotationProcessor/java/catadioptre-resources",
+                "output:compileJava=build/generated/sources/annotationProcessor/java/catadioptre-resources"
+        ).noneMatch(line -> line.contains("catadioptre-kotlin") || isGeneratedMainResource(line));
     }
 
     @ParameterizedTest(name = "Gradle {0}")
@@ -73,8 +75,11 @@ class CatadioptrePluginTest {
                 "dependency:ksp=catadioptre-annotations:" + PLUGIN_VERSION,
                 "dependency:testImplementation=catadioptre-kotlin:" + PLUGIN_VERSION,
                 "testSource=build/generated/catadioptre/kotlin",
-                "output:kspKotlin=build/generated/catadioptre/kotlin"
-        ).noneMatch(line -> line.contains("catadioptre-java") || line.startsWith("dependency:annotationProcessor"));
+                "output:kspKotlin=build/generated/catadioptre/kotlin",
+                "testResource=build/generated/catadioptre/kotlin-resources",
+                "output:kspKotlin=build/generated/catadioptre/kotlin-resources"
+        ).noneMatch(line -> line.contains("catadioptre-java") || line.startsWith("dependency:annotationProcessor")
+                || isGeneratedMainResource(line));
     }
 
     @ParameterizedTest(name = "Gradle {0}")
@@ -92,8 +97,17 @@ class CatadioptrePluginTest {
                 "dependency:kapt=catadioptre-annotations:" + PLUGIN_VERSION,
                 "dependency:testImplementation=catadioptre-kotlin:" + PLUGIN_VERSION,
                 "testSource=build/generated/source/kaptKotlin/catadioptre",
-                "output:kaptKotlin=build/generated/source/kaptKotlin/catadioptre"
-        ).noneMatch(line -> line.startsWith("dependency:ksp"));
+                "output:kaptKotlin=build/generated/source/kaptKotlin/catadioptre",
+                "testResource=build/generated/source/kaptKotlin/catadioptre-resources",
+                "output:kaptKotlin=build/generated/source/kaptKotlin/catadioptre-resources"
+        ).noneMatch(line -> line.startsWith("dependency:ksp") || isGeneratedMainResource(line));
+    }
+
+    /**
+     * The GraalVM reachability metadata of the proxies must not be packaged with the main resources.
+     */
+    private static boolean isGeneratedMainResource(final String line) {
+        return line.startsWith("mainResource=") && line.contains("catadioptre");
     }
 
     @Test

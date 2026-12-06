@@ -1,0 +1,16 @@
+{
+  "reflection": [
+    {
+      "type": "kotlin.reflect.jvm.internal.ReflectionFactoryImpl",
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": "kotlin.Metadata",
+      "allDeclaredMethods": true
+    }
+  ],
+  "resources": [
+    { "glob": "kotlin/**/*.kotlin_builtins" },
+    { "glob": "META-INF/*.kotlin_module" }
+  ]
+}
