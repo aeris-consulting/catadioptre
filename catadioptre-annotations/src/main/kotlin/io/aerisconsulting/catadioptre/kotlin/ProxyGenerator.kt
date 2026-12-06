@@ -22,6 +22,7 @@ import com.squareup.kotlinpoet.MemberName
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeVariableName
+import io.aerisconsulting.catadioptre.graalvm.ReflectionMetadata
 import java.io.File
 import java.util.Locale
 
@@ -83,10 +84,17 @@ internal data class ProxyProperty(
  *
  * The generated API is the same, whatever the processor reading the source code is.
  *
+ * The GraalVM reachability metadata is written together with the proxies, to run the tests in a native image.
+ * The Kotlin reflection reads all the members of the declaring class and its superclasses, which are then all declared.
+ *
+ * @property declaringClass class declaring the invisible members
+ * @property superclasses binary names of the superclasses of [declaringClass], excluding [Any]
+ *
  * @author Eric Jessé
  */
 internal class ProxyGenerator(
-    private val declaringClass: ClassName
+    private val declaringClass: ClassName,
+    private val superclasses: List<String>
 ) {
 
     private val file = FileSpec.builder(
@@ -192,11 +200,15 @@ internal class ProxyGenerator(
     }
 
     /**
-     * Writes the generated file into [directory], when at least one proxy was added.
+     * Writes the generated file into [directory], when at least one proxy was added, as well as the GraalVM
+     * reachability metadata into the directory of the generated resources.
      */
     fun writeTo(directory: File) {
         if (!empty) {
             file.build().writeTo(directory)
+            val metadata = ReflectionMetadata()
+            (listOf(declaringClass.reflectionName()) + superclasses).forEach { metadata.type(it).allDeclaredMembers() }
+            metadata.writeTo(ReflectionMetadata.resourcesDirectoryOf(directory), declaringClass.reflectionName())
         }
     }
 

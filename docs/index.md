@@ -86,6 +86,27 @@ Classes with a visibility less than `package-protected` are not supported.
 **WARNING:** When generating the proxies for Kotlin with Maven, internal classes are not supported. There is no known
 issue with Gradle.
 
+## Running the tests in a GraalVM native image
+
+The proxies access the private members by reflection, which a GraalVM native image only allows for the members
+declared in its reachability metadata. Catadioptre generates this metadata together with the proxies, so that the
+tests using them also run in a native image, for example with the task `nativeTest` of the
+[GraalVM Native Build Tools](https://graalvm.github.io/native-build-tools/latest/gradle-plugin.html), used by Micronaut
+for the native tests.
+
+The metadata is written into `META-INF/native-image/catadioptre/<class name>`, in the formats of GraalVM for JDK 23 and
+later (`reachability-metadata.json`) and of the older versions (`reflect-config.json`). It only declares what the
+proxies access: the annotated fields and methods for Java, all the members of the class and its superclasses for
+Kotlin, which the Kotlin reflection requires. The library `catadioptre-kotlin` provides the metadata required by the
+Kotlin reflection itself.
+
+With Gradle, the [Catadioptre plugin](./java.md#with-gradle) adds the metadata to the test resources, and never to the
+main ones: it is not packaged with your application. With Maven, add the folder of the generated resources to the test
+resources, see the documentation [for Java](./java.md#configure-the-build) or [for Kotlin](./kotlin.md#configure-the-build).
+
+Mocking libraries generating bytecode at runtime, like MockK or Mockito, do not work in a native image, whatever
+Catadioptre generates: the tests using them can only run on a JVM.
+
 ## Changes
 
 ### Version 1.0.0
@@ -102,6 +123,7 @@ issue with Gradle.
 - Provides the Gradle plugin `io.aeris-consulting.catadioptre`, published on the Gradle Plugin Portal, to configure
   Catadioptre in one line for Java and Kotlin, with Gradle 8.13 or later. The generated proxies are restored from the
   build cache, also in Java projects. The version of the libraries can be overridden.
+- Generates the GraalVM reachability metadata of the proxies, to run the tests in a native image.
 
 ### Version 0.6.5
 

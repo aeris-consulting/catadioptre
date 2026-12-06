@@ -19,6 +19,7 @@ import com.squareup.javapoet.TypeSpec.Builder;
 import io.aerisconsulting.catadioptre.ReflectionFieldUtils;
 import io.aerisconsulting.catadioptre.ReflectionMethodUtils;
 import io.aerisconsulting.catadioptre.Testable;
+import io.aerisconsulting.catadioptre.graalvm.ReflectionMetadata;
 
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.ProcessingEnvironment;
@@ -26,13 +27,17 @@ import javax.annotation.processing.RoundEnvironment;
 import javax.annotation.processing.SupportedAnnotationTypes;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.*;
+import javax.lang.model.type.ArrayType;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
 import javax.tools.Diagnostic;
 import javax.tools.Diagnostic.Kind;
 import javax.tools.JavaFileObject;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -109,6 +114,10 @@ public class JavaTestableProcessor extends AbstractProcessor {
         final Builder testableTypeSpec = TypeSpec.classBuilder(testableClassName);
         testableTypeSpec.addMethod(MethodSpec.constructorBuilder().addModifiers(Modifier.PRIVATE).build());
 
+        // Declares the members accessed by reflection, to run the tests in a native image.
+        final ReflectionMetadata reflectionMetadata = new ReflectionMetadata();
+        final String declaringTypeName = elementUtils.getBinaryName(declaringType).toString();
+
         final AtomicBoolean generateFile = new AtomicBoolean();
         elements.forEach(element -> {
             if (element instanceof ExecutableElement) {
@@ -116,6 +125,9 @@ public class JavaTestableProcessor extends AbstractProcessor {
                 if (JavaVisibilityUtils.canBePublic(methodElement)) {
                     generateFile.set(true);
                     addTestableMethod(testableTypeSpec, declaringType, methodElement, Modifier.PUBLIC);
+                    reflectionMetadata.type(declaringTypeName).method(methodElement.getSimpleName().toString(),
+                            methodElement.getParameters().stream().map(p -> binaryName(p.asType()))
+                                    .collect(Collectors.toList()));
                 } else {
                     final String methodSignature = declaringType.getQualifiedName() + "." + methodElement;
                     processingEnv.getMessager().printMessage(
@@ -129,6 +141,7 @@ public class JavaTestableProcessor extends AbstractProcessor {
                 if (JavaVisibilityUtils.canBePublic(variableElement)) {
                     generateFile.set(true);
                     addTestableField(testableTypeSpec, declaringType, variableElement, Modifier.PUBLIC);
+                    reflectionMetadata.type(declaringTypeName).field(variableElement.getSimpleName().toString());
                 } else {
                     final String fieldSignature =
                             declaringType.getQualifiedName() + "." + variableElement.getSimpleName();
@@ -146,13 +159,27 @@ public class JavaTestableProcessor extends AbstractProcessor {
             try {
                 final JavaFile testableClassFile = JavaFile.builder(packageName, testableTypeSpec.build()).build();
                 testableClassFile.writeTo(generatedDir);
-            } catch (IOException e) {
+                reflectionMetadata.writeTo(ReflectionMetadata.resourcesDirectoryOf(generatedDir), declaringTypeName);
+            } catch (IOException | UncheckedIOException e) {
                 processingEnv.getMessager()
                         .printMessage(Kind.ERROR,
                                 "[Catadioptre] Could not generate the testable source for class " + packageName + "."
                                         + declaringType.getSimpleName().toString() + ": " + e.getMessage());
             }
         }
+    }
+
+    /**
+     * Determines the binary name of the erasure of {@code type}, as expected in the GraalVM reachability metadata.
+     */
+    private String binaryName(final TypeMirror type) {
+        final TypeMirror erasure = processingEnv.getTypeUtils().erasure(type);
+        if (erasure.getKind() == TypeKind.ARRAY) {
+            return binaryName(((ArrayType) erasure).getComponentType()) + "[]";
+        } else if (erasure.getKind() == TypeKind.DECLARED) {
+            return elementUtils.getBinaryName((TypeElement) ((DeclaredType) erasure).asElement()).toString();
+        }
+        return erasure.toString();
     }
 
     /**

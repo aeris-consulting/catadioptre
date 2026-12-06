@@ -64,3 +64,26 @@ folder `docs`.
 - The plugin is published to Maven Central with the other modules, and to the Gradle Plugin Portal with
   `publishPlugins`, which requires the properties `gradle.publish.key` and `gradle.publish.secret`.
 - The test modules and the Gradle examples use the plugin.
+
+## GraalVM reachability metadata (CAT-17)
+
+- The processors write the reachability metadata with the proxies, through `ReflectionMetadata` in
+  `catadioptre-annotations`, into `META-INF/native-image/catadioptre/<binary name of the class>`. One folder per class
+  keeps the incremental processing of KSP consistent, as for the proxy files.
+- Both formats are written: `reachability-metadata.json` for GraalVM for JDK 23 and later, `reflect-config.json` for
+  the older versions. The legacy format requires `allowWrite` to write the final fields.
+- Java declares the annotated fields and the methods with the binary names of their erased parameter types. Kotlin
+  declares all the members of the class and its superclasses, since `kotlin-reflect` reads them all.
+- The metadata is written in a directory next to the proxies, suffixed with `-resources`
+  (`ReflectionMetadata.resourcesDirectoryOf`). The Gradle plugin adds it to the test resources, built by the task
+  running the processor, and declares it as an output of that task. It is never part of the main resources.
+- `catadioptre-kotlin` ships the static metadata required by `kotlin-reflect` itself, in
+  `META-INF/native-image/io.aeris-consulting/catadioptre-kotlin`: `ReflectionFactoryImpl`, `kotlin.Metadata`, the
+  `.kotlin_builtins` and `.kotlin_module` resources.
+- The modules `java-native-test`, `kotlin-native-test` (KSP) and `kotlin-kapt-native-test` (KAPT, same sources) run
+  their tests on the JVM with `check`, and in a native image with `./gradlew nativeTest`, which requires GraalVM
+  (`GRAALVM_HOME` or `JAVA_HOME`). The root build configures the modules applying the Native Build Tools: they compile
+  and run their JVM tests on Java 17 at least, as required by the JUnit support of the native images, and disable
+  the metadata repository of the Native Build Tools, not supported by GraalVM for JDK 21. The CI runs them on
+  GraalVM 25.
+- `ReachabilityMetadataTest` in `java-test` and `kotlin-test` verifies the content of the metadata on the JVM.

@@ -132,6 +132,28 @@ With Maven, include the generated classes into the test sources as follows:
 </build>
 ```
 
+With Maven, the processor also writes the GraalVM reachability metadata of the proxies, required to
+[run the tests in a native image](./index.md#running-the-tests-in-a-graalvm-native-image), into the folder
+`target/generated-sources/catadioptre-resources`. Add it to the test resources when you run the tests in a native image, with the goal
+`add-test-resource` of the `build-helper-maven-plugin`:
+
+```xml
+<execution>
+  <id>add-test-resource</id>
+  <phase>generate-test-resources</phase>
+  <goals>
+    <goal>add-test-resource</goal>
+  </goals>
+  <configuration>
+    <resources>
+      <resource>
+        <directory>target/generated-sources/catadioptre-resources</directory>
+      </resource>
+    </resources>
+  </configuration>
+</execution>
+```
+
 ### Annotate the "invisible" code to test
 
 Then, simply add the `@Testable` annotation on the private members and compile the class:
