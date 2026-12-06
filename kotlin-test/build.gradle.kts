@@ -15,20 +15,29 @@
 plugins {
     java
     kotlin("jvm")
-    kotlin("kapt")
+    id("com.google.devtools.ksp")
 }
 
-description = "Module to test the annotation processing for Kotlin"
+description = "Module to test the generation of the Kotlin proxies with KSP"
 
 val junitVersion = property("junitVersion") as String
 val assertkVersion = property("assertkVersion") as String
 val kotlinCoroutinesVersion = property("kotlinCoroutinesVersion") as String
 
-kapt.useBuildCache = false
+val generatedProxies = layout.buildDirectory.dir("generated/catadioptre/kotlin")
 
 kotlin {
-    // Adds the generated sources to the test sources.
-    sourceSets["test"].kotlin.srcDir(layout.buildDirectory.dir("generated/source/kaptKotlin/catadioptre"))
+    // Adds the generated proxies to the test sources.
+    sourceSets["test"].kotlin.srcDir(generatedProxies)
+}
+
+ksp {
+    arg("catadioptre.generated", generatedProxies.get().asFile.absolutePath)
+}
+
+tasks.matching { it.name == "kspKotlin" }.configureEach {
+    // The proxies are written outside the KSP outputs, they have to be declared to be restored from the build cache.
+    outputs.dir(generatedProxies)
 }
 
 dependencies {
@@ -37,7 +46,7 @@ dependencies {
     compileOnly(project(":catadioptre-annotations"))
     compileOnly("jakarta.transaction:jakarta.transaction-api:2.+")
 
-    kapt(project(":catadioptre-annotations"))
+    ksp(project(":catadioptre-annotations"))
 
     testImplementation(project(":catadioptre-kotlin"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${kotlinCoroutinesVersion}")

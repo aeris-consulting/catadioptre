@@ -19,3 +19,16 @@ folder `docs`.
   metadata of the classes compiled with the latest Kotlin.
 - Verified with consumer projects compiling and running proxies with Kotlin 1.9.25, 2.0.21, 2.1.21, 2.2.21 and
   2.3.21.
+
+## Kotlin proxies with KSP (CAT-12)
+
+- `catadioptre-annotations` contains a KSP symbol processor, generating the same extension functions as the KAPT
+  processor, so that projects dropping KAPT keep using Catadioptre.
+- Both processors describe the proxies with a common model (`ProxyFunction`, `ProxyProperty`), rendered by a single
+  `ProxyGenerator`. The KAPT output is unchanged.
+- KSP gives the Kotlin types as declared in the source code, which removes the limitations of the Kotlin metadata
+  read by KAPT: `error.NonExistentClass`, `kotlin.Comparator` without type arguments, lost nullability.
+- The proxies belong to the test sources, while KSP runs on the main ones: they are written into the directory given
+  by the KSP argument `catadioptre.generated`, instead of the KSP outputs.
+- The module `kotlin-test` runs the Kotlin tests with KSP, and `kotlin-kapt-test` runs the same sources and tests
+  with KAPT.

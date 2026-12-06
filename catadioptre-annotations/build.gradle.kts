@@ -19,6 +19,7 @@ plugins {
 
 description = "Generates code to use your private and protected members in tests, for Java and Kotlin"
 
+val kspVersion = property("kspVersion") as String
 
 dependencies {
     compileOnly(kotlin("stdlib"))
@@ -26,6 +27,9 @@ dependencies {
     implementation(project(":catadioptre-java"))
     implementation("com.squareup:kotlinpoet:2.3.0")
     implementation("com.squareup:kotlinpoet-metadata:2.3.0")
+    implementation("com.squareup:kotlinpoet-ksp:2.3.0")
+    // The KSP API is provided by KSP when running the symbol processor.
+    compileOnly("com.google.devtools.ksp:symbol-processing-api:$kspVersion")
     implementation("com.squareup:kotlinpoet-javapoet:2.2.0")
     implementation("org.jetbrains.kotlin:kotlin-metadata-jvm:2.3.21")
     implementation("com.squareup:javapoet:1.13.0")

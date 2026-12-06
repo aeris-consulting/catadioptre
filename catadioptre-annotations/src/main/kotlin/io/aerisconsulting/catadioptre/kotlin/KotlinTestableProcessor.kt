@@ -16,13 +16,10 @@ package io.aerisconsulting.catadioptre.kotlin
 
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.DelicateKotlinPoetApi
-import com.squareup.kotlinpoet.FileSpec
-import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterSpec
 import com.squareup.kotlinpoet.ParameterizedTypeName
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
-import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.TypeVariableName
@@ -33,13 +30,11 @@ import com.squareup.kotlinpoet.javapoet.JTypeName
 import com.squareup.kotlinpoet.javapoet.KotlinPoetJavaPoetPreview
 import com.squareup.kotlinpoet.javapoet.toJTypeName
 import com.squareup.kotlinpoet.javapoet.toKTypeName
-import com.squareup.kotlinpoet.jvm.jvmName
 import com.squareup.kotlinpoet.metadata.classinspectors.ElementsClassInspector
 import com.squareup.kotlinpoet.metadata.specs.ClassInspector
 import com.squareup.kotlinpoet.metadata.specs.toTypeSpec
 import io.aerisconsulting.catadioptre.KTestable
 import java.io.File
-import java.util.Locale
 import javax.annotation.processing.AbstractProcessor
 import javax.annotation.processing.ProcessingEnvironment
 import javax.annotation.processing.RoundEnvironment
@@ -85,8 +80,6 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
 
         // Property pointing to the folder where Kapt generates sources.
         const val KAPT_KOTLIN_GENERATED_OPTION_NAME = "kapt.kotlin.generated"
-
-        private const val CATADIOPTRE_UTILS_PACKAGE_NAME = "io.aerisconsulting.catadioptre"
 
         private val KOTLIN_COMPARATOR = ClassName.bestGuess("kotlin.Comparator")
 
@@ -158,17 +151,9 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
                         "No Catadioptre proxy could be generated for the members of ${enclosingElement.asClassName()}, because object types are not supported yet."
                     )
                 } else {
-                    val packageName = elementUtils.getPackageOf(enclosingElement.enclosingElement)
-                    val testableClassName = "Testable" + enclosingElement.simpleName.toString()
-                    val testableClassFile = FileSpec.builder("${packageName}.catadioptre", testableClassName)
-                        .addImport("$packageName", enclosingElement.simpleName.toString())
-                    generatesProxyMethods(
-                        enclosingElement,
-                        typeSpec,
-                        elements,
-                        testableClassFile
-                    )
-                    testableClassFile.build().writeTo(generatedDir)
+                    val generator = ProxyGenerator(enclosingElement.asClassName())
+                    generatesProxyMethods(enclosingElement, typeSpec, elements, generator)
+                    generator.writeTo(generatedDir)
                 }
             }
 
@@ -181,21 +166,16 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
      * @param enclosingElement class declaring the annotated elements
      * @param typeSpec the KotlinPoet [TypeSpec] corresponding to the [enclosingElement]
      * @param elements annotated elements for which extension functions have to be generated
-     * @param testableClassFile specification for the file that will contain the extension functions
+     * @param generator generator of the file that will contain the extension functions
      */
     private fun generatesProxyMethods(
         enclosingElement: TypeElement,
         typeSpec: TypeSpec,
         elements: List<ExecutableElement>,
-        testableClassFile: FileSpec.Builder
+        generator: ProxyGenerator
     ) {
         val remainingElements = elements.toMutableList()
-        val (receiverTypeElement, receiverSpec) = if (typeSpec.isCompanion) {
-            val typeElement = enclosingElement.enclosingElement as TypeElement
-            typeElement to typeElement.toTypeSpec(true, classInspector)
-        } else {
-            enclosingElement to typeSpec
-        }
+        val declaringType = enclosingElement.asType().asTypeName()
         // Generates the proxies for each function of the type.
         elements.mapNotNull { element ->
             val method = specificationUtils.findFunction(typeSpec, element)
@@ -206,13 +186,7 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
         }.forEach { (element, function) ->
             val methodVisibility = kotlinVisibilityUtils.detectLowestVisibility(typeSpec, element)
             if (methodVisibility != KModifier.PRIVATE) {
-                generateTestableFunction(
-                    typeElement = receiverTypeElement,
-                    typeSpec = receiverSpec,
-                    function = function,
-                    visibility = methodVisibility,
-                    testableClassFile = testableClassFile
-                )
+                generator.add(toProxyFunction(enclosingElement, typeSpec, declaringType, function, methodVisibility))
             } else {
                 processingEnv.messager.printMessage(
                     Diagnostic.Kind.WARNING,
@@ -231,13 +205,18 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
         }.forEach { (element, propSpec) ->
             val visibility = kotlinVisibilityUtils.detectLowestVisibility(typeSpec, propSpec.type)
             if (visibility != KModifier.PRIVATE) {
-                generateTestableProperty(
-                    typeElement = receiverTypeElement,
-                    typeSpec = receiverSpec,
-                    property = propSpec,
-                    annotation = element.getAnnotation(KTestable::class.java),
-                    visibility = visibility,
-                    testableClassFile = testableClassFile
+                val annotation = element.getAnnotation(KTestable::class.java)
+                generator.add(
+                    ProxyProperty(
+                        name = propSpec.name,
+                        declaringType = declaringType,
+                        typeVariables = typeSpec.typeVariables,
+                        type = getPropertyType(upgradeType(propSpec.type, enclosingElement.asType())),
+                        visibility = visibility,
+                        getter = annotation.getter,
+                        setter = annotation.setter,
+                        clearer = annotation.clearer
+                    )
                 )
             } else {
                 processingEnv.messager.printMessage(
@@ -256,161 +235,42 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
     }
 
     /**
-     * Generates the specification for the extension function that calls the invisible one, using reflection,
-     * while keeping the same signature.
+     * Describes the proxy calling the invisible function, keeping the same signature, with the types resolved
+     * from the Kotlin metadata and improved from the Java signature when required.
      *
      * @param typeElement the type that encloses the function.
      * @param typeSpec the KotlinPoet [TypeSpec] that represents the [typeElement].
+     * @param declaringType the type of [typeElement], receiver of the proxy.
      * @param function the details of the function to be proxied.
      * @param visibility the visibility to apply to the generated function.
-     * @param testableClassFile the file where the proxy function has to be added.
      */
-    private fun generateTestableFunction(
+    private fun toProxyFunction(
         typeElement: TypeElement,
         typeSpec: TypeSpec,
+        declaringType: TypeName,
         function: AnnotatedFunction,
-        visibility: KModifier,
-        testableClassFile: FileSpec.Builder
-    ) {
-        val receiver = typeElement.asType().asTypeName()
-        val suspended = KModifier.SUSPEND in function.spec.modifiers
-        var functionBuilder = function.spec.toBuilder()
-            .receiver(receiver)
-            .jvmName(function.spec.name)
-            .apply {
-                // Removes all the annotations, in case they are not in the classpath.
-                annotations.clear()
-                // Removes all the modifiers (open, visibility, abstract...) to only later apply the expected ones.
-                modifiers.clear()
-
-                if (suspended) {
-                    addModifiers(KModifier.SUSPEND)
-                }
-                // The parameters are copied, without the default values.
-                val existingParameters = parameters.mapIndexed { paramIndex, param ->
-                    val argumentType = upgradeType(param.type, function.element.parameters[paramIndex].asType())
-                    ParameterSpec.builder(param.name, argumentType, param.modifiers).build()
-                }
-                parameters.clear()
-                addParameters(existingParameters)
-
-                // Secures the types arguments.
-                val typeArguments = typeVariables.mapIndexed { paramIndex, param ->
-                    upgradeType(param, function.element.typeParameters[paramIndex].asType()) as TypeVariableName
-                }
-                typeVariables.clear()
-                addTypeVariables(typeArguments)
-
-                // When the enclosing class as variable types, they are applied to the proxy function
-                // to maintain a consistency.
-                typeSpec.typeVariables.forEachIndexed { index, typeVariable ->
-                    val argumentType = upgradeType(typeVariable, typeElement.typeParameters[index].asType())
-                    addTypeVariable(argumentType as TypeVariableName)
-                }
-            }
-            // Adds the expected visibility.
-            .addModifiers(visibility)
-
-            .returns(upgradeType(function.spec.returnType, function.element.returnType))
-            // The code body is erased to be replaced.
-            .clearBody()
-
-        val invocationFunctionPrefix = if (suspended) "coInvoke" else "invoke"
-
-        // Defines the code body to use Catadioptre facilities to call the private function.
-        if (function.spec.parameters.isEmpty()) {
-            testableClassFile.addImport(CATADIOPTRE_UTILS_PACKAGE_NAME, "${invocationFunctionPrefix}NoArgs")
-            functionBuilder =
-                functionBuilder.addStatement("""return this.${invocationFunctionPrefix}NoArgs("${function.spec.name}")""")
-        } else {
-            testableClassFile.addImport(CATADIOPTRE_UTILS_PACKAGE_NAME, "${invocationFunctionPrefix}Invisible", "named")
-            var statement = """return this.${invocationFunctionPrefix}Invisible("${function.spec.name}", """
-            statement += function.spec.parameters.joinToString(", ") { param ->
-                """named("${param.name}", ${param.name})"""
-            } + ")"
-            functionBuilder = functionBuilder.addStatement(statement)
+        visibility: KModifier
+    ): ProxyFunction {
+        val functionTypeVariables = function.spec.typeVariables.mapIndexed { index, typeVariable ->
+            upgradeType(typeVariable, function.element.typeParameters[index].asType()) as TypeVariableName
         }
-        testableClassFile.addFunction(functionBuilder.build())
-    }
-
-    /**
-     * Generates the functions to manipulate the private properties: getter, setter and clearer.
-     *
-     * @param typeElement the type that encloses the function.
-     * @param typeSpec the KotlinPoet [TypeSpec] that represents the [typeElement].
-     * @param property the KotlinPoet [PropertySpec] representing the private property to proxy.
-     * @param annotation the annotation set onto the property, that defines the requirements for proxy generation.
-     * @param visibility the visibility to apply to the generated functions.
-     * @param testableClassFile the file where the proxy functions have to be added.
-     */
-    private fun generateTestableProperty(
-        typeElement: TypeElement,
-        typeSpec: TypeSpec,
-        property: PropertySpec,
-        annotation: KTestable,
-        visibility: KModifier,
-        testableClassFile: FileSpec.Builder
-    ) {
-        if (annotation.getter) {
-            generateGetter(typeElement, typeSpec, property, visibility, testableClassFile)
+        // When the enclosing class has variable types, they are applied to the proxy function
+        // to maintain a consistency.
+        val classTypeVariables = typeSpec.typeVariables.mapIndexed { index, typeVariable ->
+            upgradeType(typeVariable, typeElement.typeParameters[index].asType()) as TypeVariableName
         }
-        if (annotation.setter) {
-            generateSetter(typeElement, typeSpec, property, visibility, testableClassFile)
-        }
-        if (annotation.clearer && property.type.isNullable) {
-            generateCleaner(typeElement, typeSpec, property, visibility, testableClassFile)
-        }
-    }
-
-    /**
-     * Generates the proxy getter to a private property.
-     *
-     * @param typeElement the type that encloses the function.
-     * @param typeSpec the KotlinPoet [TypeSpec] that represents the [typeElement].
-     * @param property the KotlinPoet [PropertySpec] representing the private property to proxy.
-     * @param visibility the visibility to apply to the generated functions.
-     * @param testableClassFile the file where the proxy functions have to be added.
-     */
-    private fun generateGetter(
-        typeElement: TypeElement,
-        typeSpec: TypeSpec,
-        property: PropertySpec,
-        visibility: KModifier,
-        testableClassFile: FileSpec.Builder
-    ) {
-        testableClassFile.addImport(CATADIOPTRE_UTILS_PACKAGE_NAME, "getProperty")
-        testableClassFile.addFunction(
-            FunSpec.builder(property.name)
-                .prepareFunctionForProperty(typeElement, typeSpec, visibility, false)
-                .returns(getPropertyType(upgradeType(property.type, typeElement.asType())))
-                .addStatement("return this.getProperty(\"${property.name}\")")
-                .build()
-        )
-    }
-
-    /**
-     * Generates the proxy setter to a private property.
-     *
-     * @param typeElement the type that encloses the function.
-     * @param typeSpec the KotlinPoet [TypeSpec] that represents the [typeElement].
-     * @param property the KotlinPoet [PropertySpec] representing the private property to proxy.
-     * @param visibility the visibility to apply to the generated functions.
-     * @param testableClassFile the file where the proxy functions have to be added.
-     */
-    private fun generateSetter(
-        typeElement: TypeElement,
-        typeSpec: TypeSpec,
-        property: PropertySpec,
-        visibility: KModifier,
-        testableClassFile: FileSpec.Builder
-    ) {
-        testableClassFile.addImport(CATADIOPTRE_UTILS_PACKAGE_NAME, "setProperty")
-        testableClassFile.addFunction(
-            FunSpec.builder(property.name)
-                .addParameter("value", getPropertyType(upgradeType(property.type, typeElement.asType())))
-                .addStatement("this.setProperty(\"${property.name}\", value)")
-                .prepareFunctionForProperty(typeElement, typeSpec, visibility, true)
-                .build()
+        return ProxyFunction(
+            name = function.spec.name,
+            declaringType = declaringType,
+            typeVariables = functionTypeVariables + classTypeVariables,
+            // The parameters are copied, without the default values.
+            parameters = function.spec.parameters.mapIndexed { index, parameter ->
+                val parameterType = upgradeType(parameter.type, function.element.parameters[index].asType())
+                ParameterSpec.builder(parameter.name, parameterType, parameter.modifiers).build()
+            },
+            returnType = upgradeType(function.spec.returnType, function.element.returnType),
+            suspend = KModifier.SUSPEND in function.spec.modifiers,
+            visibility = visibility
         )
     }
 
@@ -505,56 +365,6 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
                 )
         }
         return result
-    }
-
-    /**
-     * Generates the proxy setter to a clean the value of a property (set it to null).
-     *
-     * @param typeElement the type that encloses the function.
-     * @param typeSpec the KotlinPoet [TypeSpec] that represents the [typeElement].
-     * @param property the KotlinPoet [PropertySpec] representing the private property to proxy.
-     * @param visibility the visibility to apply to the generated functions.
-     * @param testableClassFile the file where the proxy functions have to be added.
-     */
-    private fun generateCleaner(
-        typeElement: TypeElement,
-        typeSpec: TypeSpec,
-        property: PropertySpec,
-        visibility: KModifier,
-        testableClassFile: FileSpec.Builder
-    ) {
-        testableClassFile.addImport(CATADIOPTRE_UTILS_PACKAGE_NAME, "clearProperty")
-        testableClassFile.addFunction(
-            FunSpec.builder("clear" + property.name.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() })
-                .addStatement("this.clearProperty(\"${property.name}\")")
-                .prepareFunctionForProperty(typeElement, typeSpec, visibility, true)
-                .build()
-        )
-    }
-
-    /**
-     * Prepares the specification for a function to manipulate a property.
-     */
-    private fun FunSpec.Builder.prepareFunctionForProperty(
-        enclosingElement: TypeElement,
-        declaringType: TypeSpec,
-        visibility: KModifier,
-        returnsDeclaring: Boolean = false
-    ): FunSpec.Builder {
-        val receiver = enclosingElement.asType().asTypeName()
-        addModifiers(visibility)
-            .receiver(receiver)
-            .apply {
-                declaringType.typeVariables.forEach {
-                    addTypeVariable(it)
-                }
-            }
-
-        if (returnsDeclaring) {
-            returns(enclosingElement.asType().asTypeName())
-                .addStatement("return this")
-        }
-        return this
     }
 
 }
