@@ -1,5 +1,3 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 /*
  * Copyright 2021 AERIS-Consulting e.U.
  *
@@ -22,19 +20,15 @@ plugins {
 
 description = "Module to test the annotation processing for Kotlin"
 
-val junitVersion: String by project
-val assertkVersion: String by project
-val kotlinCoroutinesVersion: String by project
+val junitVersion = property("junitVersion") as String
+val assertkVersion = property("assertkVersion") as String
+val kotlinCoroutinesVersion = property("kotlinCoroutinesVersion") as String
 
 kapt.useBuildCache = false
 
 kotlin {
     // Adds the generated sources to the test sources.
     sourceSets["test"].kotlin.srcDir(layout.buildDirectory.dir("generated/source/kaptKotlin/catadioptre"))
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_11)
-        freeCompilerArgs.add("-Xsuppress-version-warnings")
-    }
 }
 
 dependencies {

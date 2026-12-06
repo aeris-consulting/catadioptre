@@ -18,7 +18,10 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED
 import org.gradle.api.tasks.testing.logging.TestLogEvent.STANDARD_ERROR
 import org.gradle.api.tasks.testing.logging.TestLogEvent.STANDARD_OUT
 import org.gradle.api.tasks.testing.logging.TestLogEvent.STARTED
-import org.jetbrains.kotlin.gradle.plugin.extraProperties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import org.jreleaser.model.Active
 import org.jreleaser.model.Signing
 import org.jreleaser.model.api.deploy.maven.MavenCentralMavenDeployer
@@ -26,18 +29,32 @@ import org.jreleaser.model.api.deploy.maven.MavenCentralMavenDeployer
 
 plugins {
     java
-    kotlin("jvm") version "2.0.0" apply false
-    kotlin("kapt") version "2.0.0" apply false
+    kotlin("jvm") version "2.3.21" apply false
+    kotlin("kapt") version "2.3.21" apply false
     `maven-publish`
-    id("org.jreleaser") version "1.18.0"
-    id("org.sonarqube") version "6.0.+"
+    id("org.jreleaser") version "1.27.0"
+    id("org.sonarqube") version "7.6.0.18749"
 }
 
 tasks.withType<Wrapper> {
     distributionType = Wrapper.DistributionType.BIN
 }
 
-val target = JavaVersion.VERSION_11
+/**
+ * Version of the Java bytecode of all the artifacts, so that projects not yet migrated to a recent JDK can use them.
+ */
+val targetJavaVersion = 11
+
+/**
+ * Oldest version of Kotlin supported by the published libraries.
+ */
+val minimalKotlinVersion = "2.0.21"
+
+/**
+ * Version of the JVM running the tests, which can be changed with the Gradle property testJavaVersion
+ * to verify the compatibility of Catadioptre with the supported Java versions.
+ */
+val testJavaVersion = providers.gradleProperty("testJavaVersion").map(String::toInt)
 
 allprojects {
     group = "io.aeris-consulting"
@@ -65,10 +82,44 @@ subprojects {
     }
 
     java {
-        sourceCompatibility = target
-        targetCompatibility = target
         withJavadocJar()
         withSourcesJar()
+    }
+
+    tasks.withType<JavaCompile>().configureEach {
+        options.release.set(targetJavaVersion)
+    }
+
+    plugins.withId("org.jetbrains.kotlin.jvm") {
+        extensions.configure<KotlinJvmProjectExtension> {
+            compilerOptions {
+                jvmTarget.set(JvmTarget.fromTarget("$targetJavaVersion"))
+                javaParameters.set(true)
+            }
+            if (project.name.startsWith("catadioptre-")) {
+                // The published libraries are on the classpath of the projects: they are compiled for the oldest
+                // supported Kotlin version and depend on its standard and reflection libraries, so that the
+                // projects are not forced to upgrade Kotlin.
+                coreLibrariesVersion = minimalKotlinVersion
+                tasks.named<KotlinCompile>("compileKotlin") {
+                    compilerOptions {
+                        apiVersion.set(KotlinVersion.KOTLIN_2_0)
+                        languageVersion.set(KotlinVersion.KOTLIN_2_0)
+                        // Language version 2.0 is deprecated but still supported.
+                        freeCompilerArgs.add("-Xsuppress-version-warnings")
+                    }
+                }
+            }
+        }
+    }
+
+    if (testJavaVersion.isPresent) {
+        val javaToolchains = extensions.getByType<JavaToolchainService>()
+        tasks.withType<Test>().configureEach {
+            javaLauncher.set(javaToolchains.launcherFor {
+                languageVersion.set(JavaLanguageVersion.of(testJavaVersion.get()))
+            })
+        }
     }
     val project = this
 
@@ -152,7 +203,7 @@ jreleaser {
         }
     }
 
-    val enableSign = !extraProperties.has("aeris.sign") || extraProperties.get("aeris.sign") != "false"
+    val enableSign = findProperty("aeris.sign") != "false"
     if (enableSign) {
         signing {
             active.set(Active.ALWAYS)
@@ -187,8 +238,8 @@ val testTasks = subprojects.flatMap {
 tasks.register("testReport", TestReport::class) {
     group = "verification"
     description = "Generates a global report for the tests."
-    destinationDir = file("${buildDir}/reports/tests")
-    reportOn(*(testTasks.toTypedArray()))
+    destinationDirectory.set(layout.buildDirectory.dir("reports/tests"))
+    testResults.from(testTasks.map { it.binaryResultsDirectory })
 }
 
 tasks {

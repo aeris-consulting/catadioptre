@@ -12,7 +12,8 @@ jobs:
     strategy:
       matrix:
         os: [ 'ubuntu-latest' ]
-        java: [ '21' ]
+        # Version of the JVM running the tests, the build itself runs on Java 25.
+        java: [ '11', '17', '21', '25' ]
 
     steps:
       - name: Checkout
@@ -23,7 +24,9 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: ${{ matrix.java }}
+          java-version: |
+            ${{ matrix.java }}
+            25
 
       - name: Cache Gradle packages
         uses: actions/cache@v4
@@ -41,7 +44,7 @@ jobs:
 
       - name: Tests
         #https://youtrack.jetbrains.com/issue/KT-43704
-        run: ./gradlew clean check --rerun-tasks --continue --refresh-dependencies --stacktrace
+        run: ./gradlew clean check --rerun-tasks --continue --refresh-dependencies -PtestJavaVersion=${{ matrix.java }} --stacktrace
 
       - name: Publish Test Report
         uses: mikepenz/action-junit-report@v5
@@ -59,5 +62,5 @@ jobs:
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: JUnit Report
+          name: JUnit Report Java ${{ matrix.java }}
           path: ./build/reports/tests/

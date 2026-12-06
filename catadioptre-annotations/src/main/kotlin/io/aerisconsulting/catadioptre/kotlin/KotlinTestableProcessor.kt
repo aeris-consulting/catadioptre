@@ -95,9 +95,9 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
     }
 
     override fun getSupportedSourceVersion(): SourceVersion {
-        // The maximal supported is the 21. But when running with a lower JDK, the enum SourceVersion.RELEASE_21
-        // does not exist. So a fallback is done onto the latest source version of the current JDK.
-        return SourceVersion.entries.firstOrNull { it.name == "RELEASE_21" } ?: SourceVersion.latestSupported()
+        // The processor only relies on the language model, which remains compatible across the Java versions.
+        // Supporting the latest version of the running compiler avoids warnings with the most recent JDKs.
+        return SourceVersion.latestSupported()
     }
 
     override fun init(processingEnv: ProcessingEnvironment) {

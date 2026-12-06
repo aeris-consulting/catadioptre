@@ -88,6 +88,14 @@ issue with Gradle.
 
 ## Changes
 
+### Version 1.0.0
+
+- Builds Catadioptre with Kotlin 2.3 and Gradle 9, and tests it on Java 11 to 25. The artifacts keep the Java 11
+  bytecode.
+- The libraries are compiled for Kotlin 2.0 and depend on its standard and reflection libraries: they work with
+  Kotlin 1.9 to 2.3, without upgrading the Kotlin version of the projects.
+- Supports KAPT in K2 mode for the generation of the Kotlin proxy functions.
+
 ### Version 0.6.5
 
 Kotlin proxy functions generation:
@@ -129,6 +137,7 @@ strings) and adds support for suspend functions.
 
 | Catadioptre | Java  | Kotlin      |
 |-------------|-------|-------------|
+| 1.0.+       | 11-25 | 1.9.+-2.3.+ |
 | 0.6.+       | 11-21 | 1.8.+       |
 | 0.5.+       | <= 11 | 1.8.+-1.9.+ |
 

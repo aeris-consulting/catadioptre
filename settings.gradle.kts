@@ -12,6 +12,11 @@
  * or implied. See the License for the specific language governing permissions and limitations under
  * the License.
  */
+plugins {
+    // Provisions the JDKs used to run the tests with the Gradle property testJavaVersion.
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
 rootProject.name = "catadioptre"
 
 include("catadioptre-java")

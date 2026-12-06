@@ -1,5 +1,3 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     java
     kotlin("jvm")
@@ -13,18 +11,11 @@ buildscript {
 
 description = "Reflection utils to use your private and protected functions and properties in Kotlin tests"
 
-val junitVersion: String by project
-val assertkVersion: String by project
-val mockkVersion: String by project
-val kotlinCoroutinesVersion: String by project
+val junitVersion = property("junitVersion") as String
+val assertkVersion = property("assertkVersion") as String
+val mockkVersion = property("mockkVersion") as String
+val kotlinCoroutinesVersion = property("kotlinCoroutinesVersion") as String
 
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_11)
-        javaParameters = true
-        freeCompilerArgs.add("-Xuse-experimental=kotlinx.coroutines.ExperimentalCoroutinesApi")
-    }
-}
 
 dependencies {
     compileOnly(kotlin("stdlib"))
