@@ -31,6 +31,7 @@ plugins {
     java
     kotlin("jvm") version "2.3.21" apply false
     kotlin("kapt") version "2.3.21" apply false
+    id("com.google.devtools.ksp") version "2.3.15" apply false
     `maven-publish`
     id("org.jreleaser") version "1.27.0"
     id("org.sonarqube") version "7.6.0.18749"

@@ -95,6 +95,7 @@ issue with Gradle.
 - The libraries are compiled for Kotlin 2.0 and depend on its standard and reflection libraries: they work with
   Kotlin 1.9 to 2.3, without upgrading the Kotlin version of the projects.
 - Supports KAPT in K2 mode for the generation of the Kotlin proxy functions.
+- Generates the Kotlin proxy functions with KSP, which keeps the types exactly as declared in the source code.
 
 ### Version 0.6.5
 

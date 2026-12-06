@@ -24,6 +24,7 @@ include("catadioptre-kotlin")
 include("catadioptre-annotations")
 
 include("kotlin-test")
+include("kotlin-kapt-test")
 include("java-test")
 
 include("examples:catadioptre-kotlin-gradle-kotlin-dsl-example")
