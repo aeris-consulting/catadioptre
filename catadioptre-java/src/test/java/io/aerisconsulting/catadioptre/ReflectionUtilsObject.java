@@ -40,6 +40,10 @@ public class ReflectionUtilsObject extends ParentReflectionUtilsObject {
 		return wrapper.getValue();
 	}
 
+	private String describe(Object value) {
+		return String.valueOf(value);
+	}
+
 	private void throwException() {
 		throw new IllegalArgumentException("This is the exception");
 	}

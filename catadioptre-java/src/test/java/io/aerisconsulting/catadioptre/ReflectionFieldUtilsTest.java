@@ -95,4 +95,15 @@ class ReflectionFieldUtilsTest {
 
 		ReflectionFieldUtils.setStaticField(ParentReflectionUtilsObject.class, "staticValue", "static");
 	}
+
+	@Test
+	void shouldFailWhenTheFieldDoesNotExist() {
+		final ReflectionUtilsObject object = new ReflectionUtilsObject();
+
+		final CatadioptreException exception = Assertions.assertThrows(CatadioptreException.class,
+				() -> ReflectionFieldUtils.getField(object, "unknown"));
+
+		Assertions.assertInstanceOf(NoSuchFieldException.class, exception.getCause());
+		Assertions.assertEquals("Field unknown was not found", exception.getCause().getMessage());
+	}
 }

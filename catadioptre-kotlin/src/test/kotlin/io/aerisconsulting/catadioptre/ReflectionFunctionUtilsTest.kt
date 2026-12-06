@@ -17,8 +17,10 @@ package io.aerisconsulting.catadioptre
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.prop
+import assertk.assertions.startsWith
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
@@ -399,5 +401,41 @@ internal class ReflectionFunctionUtilsTest {
         assertThat(twice).isEqualTo(42)
         assertThat(suspendedTwice).isEqualTo(42)
         assertThat(companionTwice).isEqualTo(42)
+    }
+
+    @Test
+    internal fun `should execute a private function with a positional null argument`() {
+        // given
+        val instance = ReflectionUtilsObject()
+
+        // when
+        val value: Int? = instance.invokeInvisible("returnProvidedOrValue", null)
+
+        // then
+        assertThat(value).isNull()
+    }
+
+    @Test
+    internal fun `should execute a private function with a named typed null argument`() {
+        // given
+        val instance = ReflectionUtilsObject()
+
+        // when
+        val value: Int? = instance.invokeInvisible("returnProvidedOrValue", named("default", nullOf<Int>()))
+
+        // then
+        assertThat(value).isNull()
+    }
+
+    @Test
+    internal fun `should fail when no function matches the name and arguments`() {
+        // given
+        val instance = ReflectionUtilsObject()
+
+        // when
+        val exception = assertThrows<IllegalArgumentException> { instance.invokeInvisible<Int>("unknown", 1) }
+
+        // then
+        assertThat(exception.message).isNotNull().startsWith("The function unknown could not be found")
     }
 }

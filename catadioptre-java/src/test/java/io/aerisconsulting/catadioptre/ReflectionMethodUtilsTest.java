@@ -157,4 +157,46 @@ class ReflectionMethodUtilsTest {
 		// then
 		Assertions.assertEquals(42, result);
 	}
+
+	@Test
+	void shouldExecuteAMethodWithANullArgumentOfAKnownType() {
+		final ReflectionUtilsObject object = new ReflectionUtilsObject();
+
+		final String result = ReflectionMethodUtils.executeInvisible(object, "describe", Argument.ofNull(Object.class));
+
+		Assertions.assertEquals("null", result);
+	}
+
+	@Test
+	void shouldRefuseANullArgumentWithoutType() {
+		final ReflectionUtilsObject object = new ReflectionUtilsObject();
+
+		final IllegalArgumentException exception = Assertions.assertThrows(IllegalArgumentException.class,
+				() -> ReflectionMethodUtils.executeInvisible(object, "describe", (Object) null));
+
+		Assertions.assertTrue(exception.getMessage().contains("Argument.ofNull"), exception.getMessage());
+	}
+
+	@Test
+	void shouldFailWhenNoMethodMatchesTheNameAndArguments() {
+		final ReflectionUtilsObject object = new ReflectionUtilsObject();
+
+		final CatadioptreException unknownName = Assertions.assertThrows(CatadioptreException.class,
+				() -> ReflectionMethodUtils.executeInvisible(object, "unknown"));
+		final CatadioptreException wrongArguments = Assertions.assertThrows(CatadioptreException.class,
+				() -> ReflectionMethodUtils.executeInvisible(object, "describe", 1, 2));
+
+		Assertions.assertInstanceOf(NoSuchMethodException.class, unknownName.getCause());
+		Assertions.assertTrue(unknownName.getCause().getMessage().startsWith("Method unknown "));
+		Assertions.assertInstanceOf(NoSuchMethodException.class, wrongArguments.getCause());
+	}
+
+	@Test
+	void shouldSelectTheOverloadMatchingTheArgumentTypes() {
+		final ReflectionUtilsObject object = new ReflectionUtilsObject();
+
+		final double result = ReflectionMethodUtils.executeInvisible(object, "divideSum", 2, List.of(2, 4, 6));
+
+		Assertions.assertEquals(6.0, result);
+	}
 }
