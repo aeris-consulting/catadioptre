@@ -15,7 +15,8 @@
 plugins {
     java
     kotlin("jvm")
-    id("com.google.devtools.ksp")
+    // Applies KSP to generate the proxies.
+    id("io.aeris-consulting.catadioptre")
 }
 
 description = "Module to test the generation of the Kotlin proxies with KSP"
@@ -24,31 +25,11 @@ val junitVersion = property("junitVersion") as String
 val assertkVersion = property("assertkVersion") as String
 val kotlinCoroutinesVersion = property("kotlinCoroutinesVersion") as String
 
-val generatedProxies = layout.buildDirectory.dir("generated/catadioptre/kotlin")
-
-kotlin {
-    // Adds the generated proxies to the test sources.
-    sourceSets["test"].kotlin.srcDir(generatedProxies)
-}
-
-ksp {
-    arg("catadioptre.generated", generatedProxies.get().asFile.absolutePath)
-}
-
-tasks.matching { it.name == "kspKotlin" }.configureEach {
-    // The proxies are written outside the KSP outputs, they have to be declared to be restored from the build cache.
-    outputs.dir(generatedProxies)
-}
-
 dependencies {
     implementation(kotlin("stdlib"))
 
-    compileOnly(project(":catadioptre-annotations"))
     compileOnly("jakarta.transaction:jakarta.transaction-api:2.+")
 
-    ksp(project(":catadioptre-annotations"))
-
-    testImplementation(project(":catadioptre-kotlin"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${kotlinCoroutinesVersion}")
     testImplementation("com.willowtreeapps.assertk:assertk:$assertkVersion")
     testImplementation("com.willowtreeapps.assertk:assertk-jvm:$assertkVersion")

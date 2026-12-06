@@ -16,6 +16,8 @@ plugins {
     java
     kotlin("jvm")
     kotlin("kapt")
+    // Applied after KAPT, to generate the proxies with KAPT.
+    id("io.aeris-consulting.catadioptre")
 }
 
 description = "Module to test the generation of the Kotlin proxies with KAPT, using the same sources and tests as kotlin-test"
@@ -26,24 +28,16 @@ val kotlinCoroutinesVersion = property("kotlinCoroutinesVersion") as String
 
 val kotlinTestSources = rootProject.layout.projectDirectory.dir("kotlin-test/src")
 
-kapt.useBuildCache = false
-
 kotlin {
     sourceSets["main"].kotlin.srcDir(kotlinTestSources.dir("main/kotlin"))
     sourceSets["test"].kotlin.srcDir(kotlinTestSources.dir("test/kotlin"))
-    // Adds the generated sources to the test sources.
-    sourceSets["test"].kotlin.srcDir(layout.buildDirectory.dir("generated/source/kaptKotlin/catadioptre"))
 }
 
 dependencies {
     implementation(kotlin("stdlib"))
 
-    compileOnly(project(":catadioptre-annotations"))
     compileOnly("jakarta.transaction:jakarta.transaction-api:2.+")
 
-    kapt(project(":catadioptre-annotations"))
-
-    testImplementation(project(":catadioptre-kotlin"))
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${kotlinCoroutinesVersion}")
     testImplementation("com.willowtreeapps.assertk:assertk:$assertkVersion")
     testImplementation("com.willowtreeapps.assertk:assertk-jvm:$assertkVersion")
