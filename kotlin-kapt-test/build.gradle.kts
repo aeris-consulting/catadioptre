@@ -28,6 +28,8 @@ val kotlinCoroutinesVersion = property("kotlinCoroutinesVersion") as String
 
 val kotlinTestSources = rootProject.layout.projectDirectory.dir("kotlin-test/src")
 
+sourceSets["main"].java.srcDir(kotlinTestSources.dir("main/java"))
+
 kotlin {
     sourceSets["main"].kotlin.srcDir(kotlinTestSources.dir("main/kotlin"))
     sourceSets["test"].kotlin.srcDir(kotlinTestSources.dir("test/kotlin"))

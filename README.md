@@ -33,6 +33,7 @@ Provides a Gradle plugin, published on the Gradle Plugin Portal, to configure Ca
 version of the libraries that can be overridden.
 Generates the GraalVM reachability metadata of the proxies, to run the tests in a native image.
 Supports the static members in Java and the members of the Kotlin objects and companion objects.
+Uses the single annotation `@Testable` for Java and Kotlin, `@KTestable` being deprecated.
 
 ### Version 0.6
 

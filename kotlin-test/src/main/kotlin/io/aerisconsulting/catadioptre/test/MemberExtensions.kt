@@ -14,39 +14,39 @@
  */
 package io.aerisconsulting.catadioptre.test
 
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
 
 @Suppress("kotlin:S1144", "RedundantSuspendModifier", "unused")
 open class MemberExtensions(protected val factor: Int = 2) {
 
     private val storage = mutableMapOf<String, Int>()
 
-    @KTestable
+    @Testable
     private fun String.repeatWithFactor(separator: String): String = List(factor) { this }.joinToString(separator)
 
-    @KTestable
+    @Testable
     private fun Int.repeatWithFactor(separator: String): String = List(factor) { "$this" }.joinToString(separator)
 
-    @KTestable
+    @Testable
     protected suspend fun Int.plusFactor(): Int = this + factor
 
-    @KTestable
+    @Testable
     private fun <T> List<T>.atFactor(): T = this[factor]
 
     /**
      * The proxy cannot name the parameter of the extension receiver "receiver", which is already used.
      */
-    @KTestable
+    @Testable
     private fun String.concat(receiver: String): String = this + receiver
 
-    @KTestable
+    @Testable
     private var String.stored: Int?
         get() = storage[this]
         set(value) {
             if (value == null) storage.remove(this) else storage[this] = value
         }
 
-    @KTestable
+    @Testable
     private val String.lengthTimesFactor: Int
         get() = length * factor
 
@@ -55,7 +55,7 @@ open class MemberExtensions(protected val factor: Int = 2) {
      * the annotation is ignored and does not break the compilation.
      */
     private val anonymous = object {
-        @KTestable
+        @Testable
         private fun hidden() = factor
     }
 }

@@ -115,3 +115,29 @@ folder `docs`.
   capitalized property names, to resolve `const val` like `LIMIT` from `getLIMIT$annotations`.
 - Tests: `StaticMembersTest` in `java-test`, `SingletonsTest` in `kotlin-test` and `kotlin-kapt-test`, and the
   native test modules.
+
+## Single annotation for Java and Kotlin (CAT-16)
+
+- `@Testable` stays a Java annotation, so that the Java projects need no Kotlin library to compile: a Kotlin
+  annotation class carries `kotlin.Metadata` and the Kotlin targets, which `javac` reports as warnings without the
+  Kotlin standard library.
+- It declares no `@Target` on purpose: Kotlin then applies its default targets, and an annotation without use-site
+  target goes to the property rather than its backing field, as for the former `@KTestable`. On a property declared
+  in the primary constructor, it goes to the constructor parameter: the KAPT processor maps the parameter to the
+  property of the same name, KSP already reports the property.
+- `@KTestable` is a deprecated `typealias`, resolved to `@Testable` in the KAPT stubs and when KSP looks for the
+  annotated symbols. The KSP processor resolves the alias when reading the options of the annotation.
+- Each element is processed by the processor of its language: the Java processor skips the elements of classes
+  annotated with `kotlin.Metadata` (the KAPT stubs), the KAPT processor keeps only them (`SourceLanguage.isKotlin`),
+  and the KSP processor keeps the symbols of `Origin.KOTLIN`. Neither annotation processor claims the annotation,
+  so that both receive it.
+- The Gradle plugin configures the Java proxies in the Kotlin projects too: with KSP, the Java compiler runs the
+  processor (`annotationProcessor`, proxies in `generated/sources/annotationProcessor/java/catadioptre`); with KAPT,
+  KAPT runs it on the Java sources (proxies in `generated/source/kapt/catadioptre`, output of `kaptKotlin`).
+- `catadioptre-java` and `catadioptre-kotlin` both declared `io.aerisconsulting.catadioptre.Argument` and
+  `CatadioptreOriginalCauseException`, which shadowed each other in a project using both. `catadioptre-kotlin` now
+  depends on `catadioptre-java`, reuses its exception, and its `Argument` moved to `io.aerisconsulting.catadioptre.kotlin`.
+- `JavaVisibilityUtils` visits each type variable once: a type variable bounded by a type referencing itself
+  (`SELF extends Base<SELF>`) caused a `StackOverflowError`.
+- Tests: `MixedSourcesTest` in `kotlin-test` and `kotlin-kapt-test` (which now also compiles `kotlin-test/src/main/java`)
+  covers a Java class in a Kotlin project, the absence of proxies in the other language, and the deprecated alias.

@@ -15,6 +15,7 @@
 package io.aerisconsulting.catadioptre.ksp
 
 import com.google.devtools.ksp.getVisibility
+import com.google.devtools.ksp.isConstructor
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
@@ -26,10 +27,12 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
+import com.google.devtools.ksp.symbol.KSTypeAlias
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSTypeReference
 import com.google.devtools.ksp.symbol.Modifier
+import com.google.devtools.ksp.symbol.Origin
 import com.google.devtools.ksp.symbol.Visibility
 import com.google.devtools.ksp.validate
 import com.squareup.kotlinpoet.KModifier
@@ -82,7 +85,9 @@ internal class KspTestableProcessor(
 ) : SymbolProcessor {
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
+        // The Java sources are processed by the Java processor.
         val (validSymbols, invalidSymbols) = resolver.getSymbolsWithAnnotation(ANNOTATION_CLASS_NAME)
+            .filter { it.origin == Origin.KOTLIN }
             .partition { it.validate() }
         if (validSymbols.isEmpty()) {
             return invalidSymbols
@@ -126,7 +131,11 @@ internal class KspTestableProcessor(
         // The backing fields of the properties of objects are static and final for the immutable properties,
         // and cannot be written.
         val singleton = declaringClass.classKind == ClassKind.OBJECT
-        members.filterIsInstance<KSFunctionDeclaration>().forEach { function ->
+        members.filterNot { it is KSPropertyDeclaration || (it is KSFunctionDeclaration && !it.isConstructor()) }
+            .forEach {
+                logger.warn("[Catadioptre] No proxy could be generated for ${it.qualifiedName?.asString()}, because only the properties and functions are supported", it)
+            }
+        members.filterIsInstance<KSFunctionDeclaration>().filterNot { it.isConstructor() }.forEach { function ->
             val typeResolver = function.typeParameters.toTypeParameterResolver(classTypeResolver)
             val visibility = lowestVisibility(
                 classVisibility,
@@ -169,9 +178,7 @@ internal class KspTestableProcessor(
                     property
                 )
             } else {
-                val annotation = property.annotations.first {
-                    it.annotationType.resolve().declaration.qualifiedName?.asString() == ANNOTATION_CLASS_NAME
-                }
+                val annotation = property.annotations.first { isTestable(it.annotationType.resolve().declaration) }
                 val flags = annotation.arguments.associate { it.name?.asString() to it.value }
                 // An extension property has no backing field, it can only be written when mutable.
                 val writable = property.isMutable || (property.extensionReceiver == null && !singleton)
@@ -191,6 +198,15 @@ internal class KspTestableProcessor(
             }
         }
         generator.writeTo(File(generatedDirectory!!))
+    }
+
+    /**
+     * Specifies whether [declaration] is the annotation [io.aerisconsulting.catadioptre.Testable] or its deprecated
+     * alias.
+     */
+    private fun isTestable(declaration: KSDeclaration): Boolean {
+        val resolved = (declaration as? KSTypeAlias)?.type?.resolve()?.declaration ?: declaration
+        return resolved.qualifiedName?.asString() == ANNOTATION_CLASS_NAME
     }
 
     /**
@@ -254,7 +270,7 @@ internal class KspTestableProcessor(
 
     private companion object {
 
-        const val ANNOTATION_CLASS_NAME = "io.aerisconsulting.catadioptre.KTestable"
+        const val ANNOTATION_CLASS_NAME = "io.aerisconsulting.catadioptre.Testable"
 
         const val GENERATED_DIRECTORY_OPTION = KspTestableProcessorProvider.GENERATED_DIRECTORY_OPTION
 

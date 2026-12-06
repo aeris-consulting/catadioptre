@@ -34,7 +34,8 @@ import com.squareup.kotlinpoet.javapoet.toKTypeName
 import com.squareup.kotlinpoet.metadata.classinspectors.ElementsClassInspector
 import com.squareup.kotlinpoet.metadata.specs.ClassInspector
 import com.squareup.kotlinpoet.metadata.specs.toTypeSpec
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
+import io.aerisconsulting.catadioptre.java.SourceLanguage
 import kotlin.metadata.KmProperty
 import kotlin.metadata.isNullable
 import java.io.File
@@ -44,6 +45,7 @@ import javax.annotation.processing.RoundEnvironment
 import javax.annotation.processing.SupportedAnnotationTypes
 import javax.annotation.processing.SupportedOptions
 import javax.lang.model.SourceVersion
+import javax.lang.model.element.Element
 import javax.lang.model.element.ElementKind
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Modifier
@@ -80,7 +82,7 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
 
     companion object {
 
-        const val ANNOTATION_CLASS_NAME = "io.aerisconsulting.catadioptre.KTestable"
+        const val ANNOTATION_CLASS_NAME = "io.aerisconsulting.catadioptre.Testable"
 
         // Property pointing to the folder where Kapt generates sources.
         const val KAPT_KOTLIN_GENERATED_OPTION_NAME = "kapt.kotlin.generated"
@@ -110,7 +112,7 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
         try {
             // When the processing is initialized in a pure Java environment, the processor is created, but the
             // inspector cannot be created. Which does not matter, since there is no
-            // KTestable to run.
+            // Kotlin code to process.
             classInspector = ElementsClassInspector.create(true, elementUtils, typeUtils)
             kotlinVisibilityUtils = KotlinVisibilityUtils(classInspector, elementUtils, processingEnv.messager)
 
@@ -129,7 +131,8 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
     }
 
     override fun process(annotations: MutableSet<out TypeElement>, roundEnv: RoundEnvironment): Boolean {
-        val annotatedElements = roundEnv.getElementsAnnotatedWith(KTestable::class.java)
+        // The Java elements are processed by the Java processor.
+        val annotatedElements = roundEnv.getElementsAnnotatedWith(Testable::class.java).filter(SourceLanguage::isKotlin)
         if (!initialized && annotatedElements.isNotEmpty()) {
             val types =
                 annotatedElements.mapNotNull { it.enclosingElement as? TypeElement }.map { "${it.qualifiedName}" }
@@ -143,10 +146,11 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
 
         val kaptKotlinGeneratedDir = processingEnv.options[KAPT_KOTLIN_GENERATED_OPTION_NAME] ?: return false
         generatedDir = File(File(kaptKotlinGeneratedDir).parentFile, "catadioptre")
+        // Without use-site target, the annotation of a property declared in the primary constructor applies
+        // to the parameter of the constructor.
         annotatedElements
-            .filter { it.kind == ElementKind.METHOD }
-            .map { it as ExecutableElement }
-            .groupBy { it.enclosingElement }
+            .filter { it.kind == ElementKind.METHOD || isConstructorParameter(it) }
+            .groupBy { if (it.kind == ElementKind.METHOD) it.enclosingElement else it.enclosingElement.enclosingElement }
             .forEach { (enclosingElement, elements) ->
                 val typeSpec = (enclosingElement as TypeElement).toTypeSpec(
                     lenient = true,
@@ -170,7 +174,12 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
                 generator.writeTo(generatedDir)
             }
 
-        return true
+        // The annotation is not claimed, so that the Java processor also receives it.
+        return false
+    }
+
+    private fun isConstructorParameter(element: Element): Boolean {
+        return element.kind == ElementKind.PARAMETER && element.enclosingElement.kind == ElementKind.CONSTRUCTOR
     }
 
     /**
@@ -195,13 +204,13 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
     private fun generatesProxyMethods(
         enclosingElement: TypeElement,
         typeSpec: TypeSpec,
-        elements: List<ExecutableElement>,
+        elements: List<Element>,
         generator: ProxyGenerator
     ) {
         val remainingElements = elements.toMutableList()
         val declaringType = enclosingElement.asType().asTypeName()
         // Generates the proxies for each function of the type.
-        elements.mapNotNull { element ->
+        elements.filterIsInstance<ExecutableElement>().mapNotNull { element ->
             val method = specificationUtils.findFunction(typeSpec, element)
             method?.let {
                 remainingElements.remove(element)
@@ -221,7 +230,11 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
 
         // Generates the proxies for each annotates property of the type.
         elements.mapNotNull { element ->
-            val property = specificationUtils.findProperty(typeSpec, element)
+            val property = if (element is ExecutableElement) {
+                specificationUtils.findProperty(typeSpec, element)
+            } else {
+                typeSpec.propertySpecs.firstOrNull { it.name == element.simpleName.toString() }
+            }
             property?.let {
                 remainingElements.remove(element)
                 element to property
@@ -230,14 +243,14 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
             // KotlinPoet does not keep the receiver of the extension properties: it is resolved from the Java signature
             // of the element holding the annotations, with the nullability of the Kotlin metadata.
             val receiverType = propSpec.tag<KmProperty>()?.receiverParameterType?.let { kmReceiver ->
-                element.parameters.firstOrNull()?.asType()?.asTypeName()
+                (element as ExecutableElement).parameters.firstOrNull()?.asType()?.asTypeName()
                     ?.let { specificationUtils.toKotlinType(it).copy(nullable = kmReceiver.isNullable) }
             }
             val visibility = listOfNotNull(propSpec.type, receiverType)
                 .map { kotlinVisibilityUtils.detectLowestVisibility(typeSpec, it) }
                 .minBy { KClassVisibility.getByVisibility(it).ordinal }
             if (visibility != KModifier.PRIVATE) {
-                val annotation = element.getAnnotation(KTestable::class.java)
+                val annotation = element.getAnnotation(Testable::class.java)
                 // An extension property has no backing field, it can only be written when mutable.
                 // The backing fields of the properties of objects are static and final for the immutable properties.
                 val writable = propSpec.mutable || (receiverType == null && typeSpec.kind != TypeSpec.Kind.OBJECT)

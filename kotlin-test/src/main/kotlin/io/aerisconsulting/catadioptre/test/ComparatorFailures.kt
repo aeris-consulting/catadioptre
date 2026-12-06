@@ -1,10 +1,10 @@
 package io.aerisconsulting.catadioptre.test
 
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
 
 class ComparatorFailures {
 
-    @KTestable
+    @Testable
     private fun <T : Comparator<*>> checkString(
         argument1: Comparator<String>?,
         argument2: Comparator<Map<Int, List<Comparator<Int>>>>
@@ -12,10 +12,10 @@ class ComparatorFailures {
         TODO()
     }
 
-    @KTestable
+    @Testable
     private fun <T> checkUndefined(comparable: Comparator<T?>?) = Unit
 
-    @KTestable
+    @Testable
     private fun returnComparator(): Map<Int, List<Comparator<Int>>> {
         TODO()
     }

@@ -14,7 +14,7 @@
  */
 package io.aerisconsulting.catadioptre.test
 
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
 
 /**
  * Object declaration with invisible members.
@@ -22,26 +22,26 @@ import io.aerisconsulting.catadioptre.KTestable
 @Suppress("unused", "RedundantSuspendModifier")
 object Registry {
 
-    @KTestable
+    @Testable
     private var entries: MutableList<String> = mutableListOf()
 
-    @KTestable
+    @Testable
     private val prefix: String = "entry-"
 
-    @KTestable
+    @Testable
     private var lastName: String? = null
 
-    @KTestable
+    @Testable
     private fun register(name: String): Int {
         entries += prefix + name
         lastName = name
         return entries.size
     }
 
-    @KTestable
+    @Testable
     private suspend fun registerLater(name: String): Int = register(name)
 
-    @KTestable
+    @Testable
     private fun String.decorated(): String = prefix + this
 }
 
@@ -53,22 +53,22 @@ class WithCompanion {
 
     companion object {
 
-        @KTestable
+        @Testable
         private var counter: Int = 0
 
-        @KTestable
+        @Testable
         private var label: String? = "companion"
 
-        @KTestable
+        @Testable
         private const val LIMIT: Int = 10
 
-        @KTestable
+        @Testable
         private val names: List<String> = listOf("one", "two")
 
-        @KTestable
+        @Testable
         private fun increment(): Int = ++counter
 
-        @KTestable
+        @Testable
         @JvmStatic
         private fun twice(value: Int): Int = value * 2
     }

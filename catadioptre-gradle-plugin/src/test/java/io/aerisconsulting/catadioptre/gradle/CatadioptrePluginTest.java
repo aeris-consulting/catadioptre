@@ -77,9 +77,14 @@ class CatadioptrePluginTest {
                 "testSource=build/generated/catadioptre/kotlin",
                 "output:kspKotlin=build/generated/catadioptre/kotlin",
                 "testResource=build/generated/catadioptre/kotlin-resources",
-                "output:kspKotlin=build/generated/catadioptre/kotlin-resources"
-        ).noneMatch(line -> line.contains("catadioptre-java") || line.startsWith("dependency:annotationProcessor")
-                || isGeneratedMainResource(line));
+                "output:kspKotlin=build/generated/catadioptre/kotlin-resources",
+                // The Java sources of the project are processed by the Java compiler.
+                "dependency:annotationProcessor=catadioptre-annotations:" + PLUGIN_VERSION,
+                "testSource=build/generated/sources/annotationProcessor/java/catadioptre",
+                "output:compileJava=build/generated/sources/annotationProcessor/java/catadioptre",
+                "testResource=build/generated/sources/annotationProcessor/java/catadioptre-resources",
+                "output:compileJava=build/generated/sources/annotationProcessor/java/catadioptre-resources"
+        ).noneMatch(line -> line.startsWith("dependency:kapt") || isGeneratedMainResource(line));
     }
 
     @ParameterizedTest(name = "Gradle {0}")
@@ -99,8 +104,14 @@ class CatadioptrePluginTest {
                 "testSource=build/generated/source/kaptKotlin/catadioptre",
                 "output:kaptKotlin=build/generated/source/kaptKotlin/catadioptre",
                 "testResource=build/generated/source/kaptKotlin/catadioptre-resources",
-                "output:kaptKotlin=build/generated/source/kaptKotlin/catadioptre-resources"
-        ).noneMatch(line -> line.startsWith("dependency:ksp") || isGeneratedMainResource(line));
+                "output:kaptKotlin=build/generated/source/kaptKotlin/catadioptre-resources",
+                // The Java sources of the project are processed by KAPT.
+                "testSource=build/generated/source/kapt/catadioptre",
+                "output:kaptKotlin=build/generated/source/kapt/catadioptre",
+                "testResource=build/generated/source/kapt/catadioptre-resources",
+                "output:kaptKotlin=build/generated/source/kapt/catadioptre-resources"
+        ).noneMatch(line -> line.startsWith("dependency:ksp") || line.startsWith("dependency:annotationProcessor")
+                || isGeneratedMainResource(line));
     }
 
     /**

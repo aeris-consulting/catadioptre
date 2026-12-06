@@ -86,20 +86,32 @@ public class JavaTestableProcessor extends AbstractProcessor {
 
     @Override
     public boolean process(final Set<? extends TypeElement> annotations, final RoundEnvironment roundEnv) {
-        final Set<? extends Element> annotatedElements = roundEnv.getElementsAnnotatedWith(Testable.class);
+        // The Kotlin elements, seen as Java stubs with KAPT, are processed by the Kotlin processor.
+        final List<Element> annotatedElements = roundEnv.getElementsAnnotatedWith(Testable.class).stream()
+                .filter(element -> !SourceLanguage.isKotlin(element))
+                .collect(Collectors.toList());
         if (annotatedElements.isEmpty() || generatedDir == null) {
             return false;
         }
 
         // Groups the annotated elements by declaring class.
         final Map<TypeElement, Set<Element>> annotatedElementsByDeclaringType = new HashMap<>();
-        annotatedElements.stream()
-                .forEach(element -> annotatedElementsByDeclaringType
+        annotatedElements.forEach(element -> {
+            if (element.getKind() == ElementKind.METHOD || element.getKind() == ElementKind.FIELD) {
+                annotatedElementsByDeclaringType
                         .computeIfAbsent((TypeElement) element.getEnclosingElement(), k -> new HashSet<>())
-                        .add(element));
+                        .add(element);
+            } else {
+                processingEnv.getMessager().printMessage(Kind.WARNING,
+                        "[Catadioptre] No proxy is generated for " + element
+                                + ", because only the fields and methods are supported",
+                        element);
+            }
+        });
 
         annotatedElementsByDeclaringType.forEach(this::generateProxyMethods);
-        return true;
+        // The annotation is not claimed, so that the Kotlin processor also receives it.
+        return false;
     }
 
     /**

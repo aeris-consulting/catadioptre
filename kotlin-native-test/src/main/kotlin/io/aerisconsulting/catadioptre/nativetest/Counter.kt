@@ -14,52 +14,52 @@
  */
 package io.aerisconsulting.catadioptre.nativetest
 
-import io.aerisconsulting.catadioptre.KTestable
+import io.aerisconsulting.catadioptre.Testable
 import kotlinx.coroutines.delay
 
 /**
  * Class with private members of different kinds, to verify the reachability metadata of the Kotlin proxies.
  */
 @Suppress("unused", "RedundantSuspendModifier")
-class Counter(@KTestable private val initial: Int) : Parent() {
+class Counter(@Testable private val initial: Int) : Parent() {
 
-    @KTestable
+    @Testable
     private var count: Int = initial
 
-    @KTestable
+    @Testable
     private var label: String? = "counter"
 
-    @KTestable
+    @Testable
     private fun add(value: Int, vararg others: Int): Int {
         count += value + others.sum()
         return count
     }
 
-    @KTestable
+    @Testable
     private suspend fun addLater(value: Int): Int {
         delay(1)
         count += value
         return count
     }
 
-    @KTestable
+    @Testable
     private fun reset() {
         count = initial
     }
 
-    @KTestable
+    @Testable
     private fun String.decorate(suffix: String): String = "$this$label$suffix"
 
-    @KTestable
+    @Testable
     private val Int.timesCount: Int
         get() = this * count
 
     companion object {
 
-        @KTestable
+        @Testable
         private var created: Int = 0
 
-        @KTestable
+        @Testable
         private fun describe(value: Int): String = "#$value"
     }
 }
@@ -70,9 +70,9 @@ class Counter(@KTestable private val initial: Int) : Parent() {
 @Suppress("unused")
 object Settings {
 
-    @KTestable
+    @Testable
     private var mode: String = "default"
 
-    @KTestable
+    @Testable
     private fun modeLength(): Int = mode.length
 }

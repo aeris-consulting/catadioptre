@@ -20,6 +20,8 @@ val kotlinCoroutinesVersion = property("kotlinCoroutinesVersion") as String
 dependencies {
     compileOnly(kotlin("stdlib"))
     implementation(kotlin("reflect"))
+    // Shares the classes common to Java and Kotlin, so that both libraries can be used in a same project.
+    api(project(":catadioptre-java"))
 
     testImplementation("com.willowtreeapps.assertk:assertk:$assertkVersion")
     testImplementation("com.willowtreeapps.assertk:assertk-jvm:$assertkVersion")

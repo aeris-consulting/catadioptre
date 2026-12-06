@@ -14,6 +14,8 @@
  */
 package io.aerisconsulting.catadioptre
 
+import io.aerisconsulting.catadioptre.kotlin.Argument
+
 /**
  * Executes the niladic method [methodName] on this instance and returns the result.
  *
