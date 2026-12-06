@@ -31,6 +31,7 @@ import com.google.devtools.ksp.symbol.KSTypeAlias
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.KSTypeReference
+import com.google.devtools.ksp.symbol.KSValueParameter
 import com.google.devtools.ksp.symbol.Modifier
 import com.google.devtools.ksp.symbol.Origin
 import com.google.devtools.ksp.symbol.Visibility
@@ -99,12 +100,17 @@ internal class KspTestableProcessor(
             return invalidSymbols
         }
 
+        // A parameter of the primary constructor declaring a property is processed as the property.
+        validSymbols.filterNot { it is KSDeclaration || (it is KSValueParameter && (it.isVal || it.isVar)) }
+            .forEach {
+                logger.warn("[Catadioptre] No proxy could be generated for ${describe(it)}, because only the properties and functions are supported", it)
+            }
         validSymbols.filterIsInstance<KSDeclaration>()
             .groupBy { it.parentDeclaration }
             .forEach { (parent, members) ->
                 if (parent !is KSClassDeclaration) {
                     members.forEach {
-                        logger.warn("[Catadioptre] No proxy could be generated for ${it.qualifiedName?.asString()}, because only the members of classes are supported", it)
+                        logger.warn("[Catadioptre] No proxy could be generated for ${describe(it)}, because only the members of classes are supported", it)
                     }
                 } else {
                     generateProxies(parent, members)
@@ -133,7 +139,7 @@ internal class KspTestableProcessor(
         val singleton = declaringClass.classKind == ClassKind.OBJECT
         members.filterNot { it is KSPropertyDeclaration || (it is KSFunctionDeclaration && !it.isConstructor()) }
             .forEach {
-                logger.warn("[Catadioptre] No proxy could be generated for ${it.qualifiedName?.asString()}, because only the properties and functions are supported", it)
+                logger.warn("[Catadioptre] No proxy could be generated for ${describe(it)}, because only the properties and functions are supported", it)
             }
         members.filterIsInstance<KSFunctionDeclaration>().filterNot { it.isConstructor() }.forEach { function ->
             val typeResolver = function.typeParameters.toTypeParameterResolver(classTypeResolver)
@@ -144,7 +150,7 @@ internal class KspTestableProcessor(
             )
             if (visibility == KModifier.PRIVATE) {
                 logger.warn(
-                    "[Catadioptre] No proxy could be generated for the function ${declaringClass.qualifiedName?.asString()}.${function.simpleName.asString()}, because one of the used types is private",
+                    "[Catadioptre] No proxy could be generated for the function ${declaringClass.qualifiedName?.asString()}.${function.simpleName.asString()}, because its class or one of the types it uses is private",
                     function
                 )
             } else {
@@ -174,7 +180,7 @@ internal class KspTestableProcessor(
             )
             if (visibility == KModifier.PRIVATE) {
                 logger.warn(
-                    "[Catadioptre] No proxy could be generated for the property ${declaringClass.qualifiedName?.asString()}.${property.simpleName.asString()}, because its type is private",
+                    "[Catadioptre] No proxy could be generated for the property ${declaringClass.qualifiedName?.asString()}.${property.simpleName.asString()}, because its class or its type is private",
                     property
                 )
             } else {
@@ -198,6 +204,25 @@ internal class KspTestableProcessor(
             }
         }
         generator.writeTo(File(generatedDirectory!!))
+    }
+
+    /**
+     * Describes the annotated [symbol] in the messages to the user.
+     */
+    private fun describe(symbol: KSAnnotated): String {
+        return when {
+            symbol is KSFunctionDeclaration && symbol.isConstructor() ->
+                "the constructor of ${symbol.parentDeclaration?.qualifiedName?.asString()}"
+
+            symbol is KSValueParameter -> {
+                val function = symbol.parent as? KSFunctionDeclaration
+                val owner = if (function?.isConstructor() == true) describe(function) else function?.let(::describe)
+                "the parameter ${symbol.name?.asString()} of $owner"
+            }
+
+            symbol is KSDeclaration -> symbol.qualifiedName?.asString() ?: symbol.simpleName.asString()
+            else -> "$symbol"
+        }
     }
 
     /**

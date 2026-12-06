@@ -20,6 +20,8 @@ plugins {
 description = "Generates code to use your private and protected members in tests, for Java and Kotlin"
 
 val kspVersion = property("kspVersion") as String
+val junitVersion = property("junitVersion") as String
+val assertkVersion = property("assertkVersion") as String
 
 dependencies {
     compileOnly(kotlin("stdlib"))
@@ -33,4 +35,25 @@ dependencies {
     implementation("com.squareup:kotlinpoet-javapoet:2.2.0")
     implementation("org.jetbrains.kotlin:kotlin-metadata-jvm:2.3.21")
     implementation("com.squareup:javapoet:1.13.0")
+
+    // Compiles sources in the tests, with the processors, to verify the reported diagnostics and the generated code.
+    testImplementation("dev.zacsweers.kctfork:core:0.12.1")
+    testImplementation("dev.zacsweers.kctfork:ksp:0.12.1")
+    // Aligns the compiler and KSP with the versions of the build.
+    testImplementation(kotlin("compiler-embeddable"))
+    testImplementation(kotlin("annotation-processing-embeddable"))
+    testImplementation("com.google.devtools.ksp:symbol-processing-api:$kspVersion")
+    testImplementation("com.google.devtools.ksp:symbol-processing-aa-embeddable:$kspVersion")
+    testImplementation("com.google.devtools.ksp:symbol-processing-common-deps:$kspVersion")
+    testImplementation(project(":catadioptre-kotlin"))
+    testImplementation("com.willowtreeapps.assertk:assertk:$assertkVersion")
+    testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    // KAPT, running in the tests, accesses the internals of javac.
+    jvmArgs(listOf("api", "code", "comp", "file", "jvm", "main", "parser", "processing", "tree", "util").map {
+        "--add-opens=jdk.compiler/com.sun.tools.javac.$it=ALL-UNNAMED"
+    })
 }

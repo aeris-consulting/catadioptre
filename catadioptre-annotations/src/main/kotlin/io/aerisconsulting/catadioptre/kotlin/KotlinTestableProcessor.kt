@@ -90,6 +90,9 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
         // Suffix of the synthetic methods holding the annotations of the properties.
         private const val ANNOTATIONS_HOLDER_SUFFIX = "\$annotations"
 
+        // Kind of the Kotlin metadata for the classes, as opposed to the facades of the files.
+        private const val KOTLIN_CLASS_KIND = 1
+
         private val KOTLIN_COMPARATOR = ClassName.bestGuess("kotlin.Comparator")
 
         private val JAVA_COMPARATOR = java.util.Comparator::class.asTypeName()
@@ -114,19 +117,11 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
             // inspector cannot be created. Which does not matter, since there is no
             // Kotlin code to process.
             classInspector = ElementsClassInspector.create(true, elementUtils, typeUtils)
-            kotlinVisibilityUtils = KotlinVisibilityUtils(classInspector, elementUtils, processingEnv.messager)
+            kotlinVisibilityUtils = KotlinVisibilityUtils(classInspector, elementUtils)
 
             initialized = true
-        } catch (_: Error) {
-            processingEnv.messager.printMessage(
-                Diagnostic.Kind.NOTE,
-                "[Catadioptre] Kotlin-specific utils are not available"
-            )
         } catch (_: Throwable) {
-            processingEnv.messager.printMessage(
-                Diagnostic.Kind.NOTE,
-                "[Catadioptre] Kotlin-specific utils are not available"
-            )
+            // Reported when Kotlin elements are annotated, the processor has nothing to do in a pure Java project.
         }
     }
 
@@ -138,7 +133,7 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
                 annotatedElements.mapNotNull { it.enclosingElement as? TypeElement }.map { "${it.qualifiedName}" }
                     .toSet()
             processingEnv.messager.printMessage(
-                Diagnostic.Kind.NOTE,
+                Diagnostic.Kind.WARNING,
                 "[Catadioptre] Annotated elements in classes ${types.joinToString(", ")} were found but the processing is not possible because the Kotlin tools are not accessible."
             )
         }
@@ -148,9 +143,25 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
         generatedDir = File(File(kaptKotlinGeneratedDir).parentFile, "catadioptre")
         // Without use-site target, the annotation of a property declared in the primary constructor applies
         // to the parameter of the constructor.
-        annotatedElements
-            .filter { it.kind == ElementKind.METHOD || isConstructorParameter(it) }
-            .groupBy { if (it.kind == ElementKind.METHOD) it.enclosingElement else it.enclosingElement.enclosingElement }
+        val (supportedElements, unsupportedElements) = annotatedElements
+            .partition { it.kind == ElementKind.METHOD || isConstructorParameter(it) }
+        unsupportedElements.forEach {
+            processingEnv.messager.printMessage(
+                Diagnostic.Kind.WARNING,
+                "[Catadioptre] No proxy could be generated for ${describe(it)}, because only the properties and functions are supported",
+                it
+            )
+        }
+        val (classMembers, topLevelMembers) = supportedElements.partition { isClass(declaringTypeOf(it)) }
+        topLevelMembers.forEach {
+            processingEnv.messager.printMessage(
+                Diagnostic.Kind.WARNING,
+                "[Catadioptre] No proxy could be generated for ${describe(it)}, because only the members of classes are supported",
+                it
+            )
+        }
+        classMembers
+            .groupBy(::declaringTypeOf)
             .forEach { (enclosingElement, elements) ->
                 val typeSpec = (enclosingElement as TypeElement).toTypeSpec(
                     lenient = true,
@@ -180,6 +191,37 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
 
     private fun isConstructorParameter(element: Element): Boolean {
         return element.kind == ElementKind.PARAMETER && element.enclosingElement.kind == ElementKind.CONSTRUCTOR
+    }
+
+    private fun declaringTypeOf(element: Element): Element {
+        return if (element.kind == ElementKind.METHOD) element.enclosingElement else element.enclosingElement.enclosingElement
+    }
+
+    /**
+     * Specifies whether [element] is a Kotlin class, and not the facade of the top-level declarations of a file.
+     */
+    private fun isClass(element: Element): Boolean {
+        return element.getAnnotation(Metadata::class.java)?.kind == KOTLIN_CLASS_KIND
+    }
+
+    /**
+     * Describes the annotated [element] in the messages to the user.
+     */
+    private fun describe(element: Element): String {
+        val owner = (element.enclosingElement as? TypeElement)?.qualifiedName
+        return when (element.kind) {
+            ElementKind.CONSTRUCTOR -> "the constructor of $owner"
+            ElementKind.METHOD -> {
+                // The annotations of a property are held by a synthetic method.
+                val name = element.simpleName.toString()
+                val propertyName = name.removeSuffix(ANNOTATIONS_HOLDER_SUFFIX).takeIf { it != name }
+                    ?.let { if (it.startsWith("get") && it.length > 3) it[3].lowercase() + it.substring(4) else it }
+                "$owner.${propertyName ?: name}"
+            }
+
+            ElementKind.FIELD -> "$owner.${element.simpleName}"
+            else -> "${(element as? TypeElement)?.qualifiedName ?: element}"
+        }
     }
 
     /**
@@ -223,7 +265,8 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
             } else {
                 processingEnv.messager.printMessage(
                     Diagnostic.Kind.WARNING,
-                    "[Catadioptre] No proxy could be generated for the function ${enclosingElement.asClassName()}.${function.element}, because one of the used types is private"
+                    "[Catadioptre] No proxy could be generated for the function ${enclosingElement.asClassName()}.${function.element.simpleName}, because its class or one of the types it uses is private",
+                    element
                 )
             }
         }
@@ -247,7 +290,7 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
                     ?.let { specificationUtils.toKotlinType(it).copy(nullable = kmReceiver.isNullable) }
             }
             val visibility = listOfNotNull(propSpec.type, receiverType)
-                .map { kotlinVisibilityUtils.detectLowestVisibility(typeSpec, it) }
+                .map { kotlinVisibilityUtils.detectLowestVisibility(enclosingElement, it) }
                 .minBy { KClassVisibility.getByVisibility(it).ordinal }
             if (visibility != KModifier.PRIVATE) {
                 val annotation = element.getAnnotation(Testable::class.java)
@@ -270,16 +313,19 @@ internal class KotlinTestableProcessor : AbstractProcessor() {
             } else {
                 processingEnv.messager.printMessage(
                     Diagnostic.Kind.WARNING,
-                    "[Catadioptre] No proxy could be generated for the property ${enclosingElement.asClassName()}.${propSpec.name}, because its type is private"
+                    "[Catadioptre] No proxy could be generated for the property ${enclosingElement.asClassName()}.${propSpec.name}, because its class or its type is private",
+                    element
                 )
             }
         }
 
         remainingElements.forEach {
-            processingEnv.messager.printMessage(
-                Diagnostic.Kind.WARNING,
-                "[Catadioptre] No proxy could be generated for member ${enclosingElement.asClassName()}.${it.simpleName}, because some source elements (Kotlin function, property getter) were not found"
-            )
+            val message = if (isConstructorParameter(it)) {
+                "No proxy could be generated for the parameter ${it.simpleName} of the constructor of ${enclosingElement.qualifiedName}, because only the properties and functions are supported"
+            } else {
+                "No proxy could be generated for the member ${enclosingElement.qualifiedName}.${it.simpleName}, because its Kotlin declaration was not found"
+            }
+            processingEnv.messager.printMessage(Diagnostic.Kind.WARNING, "[Catadioptre] $message", it)
         }
     }
 
