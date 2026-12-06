@@ -128,7 +128,7 @@ internal class KspTestableProcessor(
             val visibility = lowestVisibility(
                 classVisibility,
                 function.typeParameters.flatMap(KSTypeParameter::bounds) + function.parameters.map { it.type }
-                        + listOfNotNull(function.returnType)
+                        + listOfNotNull(function.returnType, function.extensionReceiver)
             )
             if (visibility == KModifier.PRIVATE) {
                 logger.warn(
@@ -148,13 +148,18 @@ internal class KspTestableProcessor(
                         },
                         returnType = function.returnType?.toTypeName(typeResolver) ?: UNIT,
                         suspend = Modifier.SUSPEND in function.modifiers,
-                        visibility = visibility
+                        visibility = visibility,
+                        extensionReceiver = function.extensionReceiver?.toTypeName(typeResolver)
                     )
                 )
             }
         }
         members.filterIsInstance<KSPropertyDeclaration>().forEach { property ->
-            val visibility = lowestVisibility(classVisibility, listOf(property.type))
+            val typeResolver = property.typeParameters.toTypeParameterResolver(classTypeResolver)
+            val visibility = lowestVisibility(
+                classVisibility,
+                property.typeParameters.flatMap(KSTypeParameter::bounds) + listOfNotNull(property.type, property.extensionReceiver)
+            )
             if (visibility == KModifier.PRIVATE) {
                 logger.warn(
                     "[Catadioptre] No proxy could be generated for the property ${declaringClass.qualifiedName?.asString()}.${property.simpleName.asString()}, because its type is private",
@@ -169,12 +174,14 @@ internal class KspTestableProcessor(
                     ProxyProperty(
                         name = property.simpleName.asString(),
                         declaringType = declaringType,
-                        typeVariables = classTypeVariables,
-                        type = property.type.toTypeName(classTypeResolver),
+                        typeVariables = property.typeParameters.map { it.toTypeVariableName(typeResolver) } + classTypeVariables,
+                        type = property.type.toTypeName(typeResolver),
                         visibility = visibility,
                         getter = flags["getter"] as? Boolean ?: true,
-                        setter = flags["setter"] as? Boolean ?: true,
-                        clearer = flags["clearer"] as? Boolean ?: true
+                        // An extension property has no backing field, it can only be written when mutable.
+                        setter = (flags["setter"] as? Boolean ?: true) && (property.extensionReceiver == null || property.isMutable),
+                        clearer = (flags["clearer"] as? Boolean ?: true) && (property.extensionReceiver == null || property.isMutable),
+                        extensionReceiver = property.extensionReceiver?.toTypeName(typeResolver)
                     )
                 )
             }

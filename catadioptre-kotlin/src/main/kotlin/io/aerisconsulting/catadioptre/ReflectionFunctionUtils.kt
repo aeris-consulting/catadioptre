@@ -81,6 +81,38 @@ suspend fun <T> Any.coInvokeInvisible(methodName: String, vararg arguments: Any?
 }
 
 /**
+ * Executes the extension function [methodName] declared as member of the class of this instance, on [receiver],
+ * with the provided arguments and returns the result.
+ *
+ * Usage:
+ * ```
+ * // Executes the function "fun String.repeat(times: Int): String" declared in the class of instance.
+ * val value: String = instance.invokeInvisibleExtension("repeat", "text", 2)
+ * ```
+ *
+ * See also [named], [namedNull], [nullOf], [omitted] and [vararg] to create arguments using different strategies.
+ */
+fun <T> Any.invokeInvisibleExtension(methodName: String, receiver: Any?, vararg arguments: Any?): T {
+    return DynamicCall<T>(this, methodName, true, receiver).apply { withArgs(*arguments) }.execute()
+}
+
+/**
+ * Executes the suspend extension function [methodName] declared as member of the class of this instance,
+ * on [receiver], with the provided arguments and returns the result.
+ *
+ * Usage:
+ * ```
+ * // Executes the function "suspend fun String.repeat(times: Int): String" declared in the class of instance.
+ * val value: String = instance.coInvokeInvisibleExtension("repeat", "text", 2)
+ * ```
+ *
+ * See also [named], [namedNull], [nullOf], [omitted] and [vararg] to create arguments using different strategies.
+ */
+suspend fun <T> Any.coInvokeInvisibleExtension(methodName: String, receiver: Any?, vararg arguments: Any?): T {
+    return DynamicCall<T>(this, methodName, true, receiver).apply { withArgs(*arguments) }.coExecute()
+}
+
+/**
  * Creates a named argument for a call of [invokeInvisible].
  */
 fun named(name: String, value: Any?): Argument {

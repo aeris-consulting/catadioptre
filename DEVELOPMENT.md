@@ -32,3 +32,16 @@ folder `docs`.
   by the KSP argument `catadioptre.generated`, instead of the KSP outputs.
 - The module `kotlin-test` runs the Kotlin tests with KSP, and `kotlin-kapt-test` runs the same sources and tests
   with KAPT.
+
+## Kotlin member extensions (CAT-14)
+
+- The reflection utils `invokeInvisibleExtension`, `coInvokeInvisibleExtension`, `getExtensionProperty`,
+  `setExtensionProperty` and `clearExtensionProperty` take the extension receiver after the member name. The
+  overloads are selected by the type of the receiver.
+- `invokeInvisible` no longer considers the member extension functions, and the positional matching of the arguments
+  ignores the instance and extension receiver parameters.
+- The proxies (KAPT and KSP) take the extension receiver as first parameter, named `receiver`, unless a parameter
+  already uses that name. Immutable extension properties only get a reader, since they have no backing field.
+- With KAPT, the receiver of an extension property, dropped by KotlinPoet, is resolved from the Java signature and
+  the Kotlin metadata.
+- The members of anonymous classes remain unsupported, which is documented as a definitive limitation.

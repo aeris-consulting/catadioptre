@@ -19,6 +19,7 @@ import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
 import kotlin.reflect.KParameter
 import kotlin.reflect.full.callSuspendBy
+import kotlin.reflect.full.extensionReceiverParameter
 import kotlin.reflect.full.instanceParameter
 import kotlin.reflect.jvm.isAccessible
 import kotlin.reflect.safeCast
@@ -26,18 +27,23 @@ import kotlin.reflect.safeCast
 /**
  * Wrapper to proceed with the execution of a function with name [functionName] on [instance].
  *
+ * @property extension when true, the function is an extension declared as member of the class of [instance],
+ * executed on [extensionReceiver]
+ *
  * @author Eric Jessé
  */
 internal class DynamicCall<T>(
     private val instance: Any,
-    private val functionName: String
+    private val functionName: String,
+    private val extension: Boolean = false,
+    private val extensionReceiver: Any? = null
 ) {
 
     private var arguments: List<Argument> = emptyList()
 
     @Suppress("UNCHECKED_CAST")
     internal fun execute(): T {
-        val function = findFunction(instance::class, functionName, arguments)
+        val function = findFunction(instance::class, functionName, arguments, extension, extensionReceiver)
         return if (function != null) {
             val allArguments = prepareFunction(function)
             try {
@@ -54,6 +60,7 @@ internal class DynamicCall<T>(
         function.isAccessible = true
         val allArguments = mutableMapOf<KParameter, Any?>()
         function.instanceParameter?.let { param -> allArguments[param] = instance }
+        function.extensionReceiverParameter?.let { param -> allArguments[param] = extensionReceiver }
         allArguments += arguments.filterNot { it.isOmitted == true }
             .associate { getArgument(it.type.actualParameter!!, it.value) }
         return allArguments
@@ -61,7 +68,7 @@ internal class DynamicCall<T>(
 
     @Suppress("UNCHECKED_CAST")
     internal suspend fun coExecute(): T {
-        val function = findFunction(instance::class, functionName, arguments)
+        val function = findFunction(instance::class, functionName, arguments, extension, extensionReceiver)
         return if (function != null) {
             val allArguments = prepareFunction(function)
             try {

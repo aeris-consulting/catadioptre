@@ -36,6 +36,8 @@ import java.util.Locale
  * @property returnType type returned by the invisible function
  * @property suspend true when the invisible function is a suspend function
  * @property visibility visibility of the proxy, constrained by the visibility of the involved types
+ * @property extensionReceiver type of the receiver when the invisible function is an extension declared as member,
+ * the proxy then takes the receiver as first parameter
  */
 internal data class ProxyFunction(
     val name: String,
@@ -44,7 +46,8 @@ internal data class ProxyFunction(
     val parameters: List<ParameterSpec>,
     val returnType: TypeName,
     val suspend: Boolean,
-    val visibility: KModifier
+    val visibility: KModifier,
+    val extensionReceiver: TypeName? = null
 )
 
 /**
@@ -53,12 +56,14 @@ internal data class ProxyFunction(
  *
  * @property name name of the invisible property
  * @property declaringType type declaring the invisible property, parameterized with its type variables, receiver of the proxies
- * @property typeVariables type variables of the declaring type
+ * @property typeVariables type variables of the property, followed by the ones of the declaring type
  * @property type type of the property
  * @property visibility visibility of the proxies, constrained by the visibility of the involved types
  * @property getter true to generate the proxy to read the property
  * @property setter true to generate the proxy to write the property
  * @property clearer true to generate the proxy to set the property to null, only applied when [type] is nullable
+ * @property extensionReceiver type of the receiver when the invisible property is an extension declared as member,
+ * the proxies then take the receiver as first parameter
  */
 internal data class ProxyProperty(
     val name: String,
@@ -68,7 +73,8 @@ internal data class ProxyProperty(
     val visibility: KModifier,
     val getter: Boolean,
     val setter: Boolean,
-    val clearer: Boolean
+    val clearer: Boolean,
+    val extensionReceiver: TypeName? = null
 )
 
 /**
@@ -94,28 +100,37 @@ internal class ProxyGenerator(
      * Adds the proxy to call an invisible function.
      */
     fun add(function: ProxyFunction) {
-        val invocationPrefix = if (function.suspend) "coInvoke" else "invoke"
+        val extension = function.extensionReceiver != null
+        val invocation = (if (function.suspend) "coInvoke" else "invoke") +
+                when {
+                    extension -> "InvisibleExtension"
+                    function.parameters.isEmpty() -> "NoArgs"
+                    else -> "Invisible"
+                }
+        val receiver = function.extensionReceiver?.let {
+            ParameterSpec.builder(receiverParameterName(function.parameters.map { it.name }), it).build()
+        }
         val builder = FunSpec.builder(function.name)
             .addModifiers(function.visibility)
             .apply { if (function.suspend) addModifiers(KModifier.SUSPEND) }
             .receiver(function.declaringType)
             .addTypeVariables(function.typeVariables)
+            .apply { receiver?.let(::addParameter) }
             .addParameters(function.parameters)
             .returns(function.returnType)
 
-        if (function.parameters.isEmpty()) {
-            builder.addStatement("return this.%M(%S)", utility("${invocationPrefix}NoArgs"), function.name)
-        } else {
-            val named = utility("named", false)
-            val arguments = function.parameters.joinToString(", ") { "%M(%S, %N)" }
-            val values = function.parameters.flatMap { listOf(named, it.name, it) }
-            builder.addStatement(
-                "return this.%M(%S, $arguments)",
-                utility("${invocationPrefix}Invisible"),
-                function.name,
-                *values.toTypedArray()
-            )
+        val named = utility("named", false)
+        val format = StringBuilder("return this.%M(%S")
+        val values = mutableListOf<Any>(utility(invocation), function.name)
+        receiver?.let {
+            format.append(", %N")
+            values += it
         }
+        function.parameters.forEach {
+            format.append(", %M(%S, %N)")
+            values.addAll(listOf(named, it.name, it))
+        }
+        builder.addStatement("$format)", *values.toTypedArray())
         file.addFunction(builder.build())
         empty = false
     }
@@ -125,19 +140,36 @@ internal class ProxyGenerator(
      */
     fun add(property: ProxyProperty) {
         val clearable = property.clearer && property.type.isNullable
+        val receiver = property.extensionReceiver?.let {
+            ParameterSpec.builder(receiverParameterName(listOf("value")), it).build()
+        }
+        // Arguments identifying the property in the calls to the reflection utils.
+        val (accessFormat, accessValues) = if (receiver != null) {
+            "%S, %N" to listOf(property.name, receiver)
+        } else {
+            "%S" to listOf(property.name)
+        }
+        val extensionSuffix = if (receiver != null) "Extension" else ""
+
         if (property.getter) {
             file.addFunction(
-                propertyFunction(property, property.name)
+                propertyFunction(property, property.name, receiver)
                     .returns(property.type)
-                    .addStatement("return this.%M(%S)", utility("getProperty"), property.name)
+                    .addStatement(
+                        "return this.%M($accessFormat)",
+                        utility("get${extensionSuffix}Property"), *accessValues.toTypedArray()
+                    )
                     .build()
             )
         }
         if (property.setter) {
             file.addFunction(
-                propertyFunction(property, property.name)
+                propertyFunction(property, property.name, receiver)
                     .addParameter("value", property.type)
-                    .addStatement("this.%M(%S, value)", utility("setProperty"), property.name)
+                    .addStatement(
+                        "this.%M($accessFormat, value)",
+                        utility("set${extensionSuffix}Property"), *accessValues.toTypedArray()
+                    )
                     .returnsDeclaringType(property)
                     .build()
             )
@@ -145,8 +177,11 @@ internal class ProxyGenerator(
         if (clearable) {
             val clearerName = "clear" + property.name.replaceFirstChar { it.titlecase(Locale.getDefault()) }
             file.addFunction(
-                propertyFunction(property, clearerName)
-                    .addStatement("this.%M(%S)", utility("clearProperty"), property.name)
+                propertyFunction(property, clearerName, receiver)
+                    .addStatement(
+                        "this.%M($accessFormat)",
+                        utility("clear${extensionSuffix}Property"), *accessValues.toTypedArray()
+                    )
                     .returnsDeclaringType(property)
                     .build()
             )
@@ -165,10 +200,18 @@ internal class ProxyGenerator(
         }
     }
 
-    private fun propertyFunction(property: ProxyProperty, name: String) = FunSpec.builder(name)
-        .addModifiers(property.visibility)
-        .receiver(property.declaringType)
-        .addTypeVariables(property.typeVariables)
+    private fun propertyFunction(property: ProxyProperty, name: String, receiver: ParameterSpec?) =
+        FunSpec.builder(name)
+            .addModifiers(property.visibility)
+            .receiver(property.declaringType)
+            .addTypeVariables(property.typeVariables)
+            .apply { receiver?.let(::addParameter) }
+
+    /**
+     * Names the parameter of the proxy receiving the extension receiver, without conflict with the [otherParameters].
+     */
+    private fun receiverParameterName(otherParameters: Collection<String>) =
+        generateSequence("receiver") { "_$it" }.first { it !in otherParameters }
 
     private fun FunSpec.Builder.returnsDeclaringType(property: ProxyProperty) =
         returns(property.declaringType).addStatement("return this")

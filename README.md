@@ -28,7 +28,7 @@ challenges that **Catadioptre** solves and how it helps you to do it.
 
 Builds with Kotlin 2.3 and Gradle 9, tests on Java 11 to 25 and supports KAPT in K2 mode. The libraries target
 Kotlin 2.0 and do not force the projects to upgrade Kotlin.
-Generates the Kotlin proxy functions with KSP as well.
+Generates the Kotlin proxy functions with KSP as well and supports the Kotlin member extensions.
 
 ### Version 0.6
 

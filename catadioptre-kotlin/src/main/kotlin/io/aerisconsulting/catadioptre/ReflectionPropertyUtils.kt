@@ -14,7 +14,9 @@
  */
 package io.aerisconsulting.catadioptre
 
+import kotlin.reflect.KMutableProperty2
 import kotlin.reflect.KProperty
+import kotlin.reflect.KProperty2
 import kotlin.reflect.jvm.isAccessible
 
 /**
@@ -75,4 +77,56 @@ infix fun <T> Any.getProperty(propertyName: String): T {
     } else {
         throw IllegalArgumentException("The property $propertyName could not be found")
     }
+}
+
+/**
+ * Returns the value of the extension property called [propertyName], declared as member of the class
+ * of the instance, for [receiver].
+ *
+ * Usage:
+ * ```
+ * // Reads the property "val String.size: Int" declared in the class of instance.
+ * val value: Int = instance.getExtensionProperty("size", "text")
+ * ```
+ */
+@Suppress("UNCHECKED_CAST")
+fun <T> Any.getExtensionProperty(propertyName: String, receiver: Any?): T {
+    val property = extensionProperty(propertyName, receiver)
+    return property.getter.call(this, receiver) as T
+}
+
+/**
+ * Sets [value] in the mutable extension property called [propertyName], declared as member of the class
+ * of the instance, for [receiver].
+ *
+ * Usage:
+ * ```
+ * // Writes the property "var String.size: Int" declared in the class of instance.
+ * instance.setExtensionProperty("size", "text", 456)
+ * ```
+ */
+fun <T : Any> T.setExtensionProperty(propertyName: String, receiver: Any?, value: Any?): T {
+    val property = extensionProperty(propertyName, receiver) as? KMutableProperty2<*, *, *>
+        ?: throw IllegalArgumentException("The extension property $propertyName is not mutable")
+    property.setter.call(this, receiver, value)
+    return this
+}
+
+/**
+ * Sets the mutable extension property called [propertyName], declared as member of the class of the instance,
+ * to null for [receiver].
+ *
+ * Usage:
+ * ```
+ * instance.clearExtensionProperty("size", "text")
+ * ```
+ */
+fun <T : Any> T.clearExtensionProperty(propertyName: String, receiver: Any?): T {
+    return setExtensionProperty(propertyName, receiver, null)
+}
+
+private fun Any.extensionProperty(propertyName: String, receiver: Any?): KProperty2<Any, Any?, *> {
+    return (findExtensionProperty(this::class, propertyName, receiver)
+        ?: throw IllegalArgumentException("The extension property $propertyName could not be found"))
+        .also { it.isAccessible = true }
 }

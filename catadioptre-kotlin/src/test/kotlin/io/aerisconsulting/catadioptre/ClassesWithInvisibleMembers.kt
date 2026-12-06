@@ -85,3 +85,41 @@ class SuspendedReflectionUtilsObject(
     }
 
 }
+
+@Suppress("RedundantSuspendModifier", "unused")
+open class ParentMemberExtensionsObject(
+    protected val factor: Int = 2
+) {
+
+    private fun Int.inheritedTimesFactor(): Int = this * factor
+
+    private val String.inheritedLengthTimesFactor: Int
+        get() = length * factor
+
+}
+
+@Suppress("RedundantSuspendModifier", "unused")
+class MemberExtensionsObject : ParentMemberExtensionsObject() {
+
+    private val storage = mutableMapOf<String, Int>()
+
+    private fun String.repeatWithFactor(separator: String = "-"): String = List(factor) { this }.joinToString(separator)
+
+    private fun Int.repeatWithFactor(separator: String = "-"): String = List(factor) { "$this" }.joinToString(separator)
+
+    private fun String?.orDefault(): String = this ?: "default"
+
+    private suspend fun Int.plusFactor(): Int = this + factor
+
+    private fun timesFactor(value: Int): Int = value * factor
+
+    private var String.stored: Int?
+        get() = storage[this]
+        set(value) {
+            if (value == null) storage.remove(this) else storage[this] = value
+        }
+
+    private val String.lengthTimesFactor: Int
+        get() = length * factor
+
+}
