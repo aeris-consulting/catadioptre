@@ -1,5 +1,3 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 /*
  * Copyright 2021 AERIS-Consulting e.U.
  *
@@ -15,37 +13,19 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
  * the License.
  */
 plugins {
-    java
     kotlin("jvm")
-    kotlin("kapt")
+    // Configures the annotations, KSP, the reflection library and the generated sources.
+    id("io.aeris-consulting.catadioptre")
 }
 
 description =
     "Catadioptre example in Kotlin for Gradle with Kotlin DSL - Tests and demos the application of the annotations"
 
-kotlin {
-    // Adds the generated sources to the test sources.
-    sourceSets["test"].kotlin.srcDir(layout.buildDirectory.dir("generated/source/kaptKotlin/catadioptre"))
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_11)
-        freeCompilerArgs.add("-Xsuppress-version-warnings")
-    }
-}
 val junitVersion = property("junitVersion") as String
 val assertkVersion = property("assertkVersion") as String
 
-kapt.useBuildCache = false
-
 dependencies {
-    implementation(kotlin("stdlib"))
-
-    compileOnly(project(":catadioptre-annotations"))
-
-    kapt(project(":catadioptre-annotations"))
-
-    testImplementation(project(":catadioptre-kotlin"))
     testImplementation("com.willowtreeapps.assertk:assertk:$assertkVersion")
-    testImplementation("com.willowtreeapps.assertk:assertk-jvm:$assertkVersion")
     testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

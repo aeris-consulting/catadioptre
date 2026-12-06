@@ -99,6 +99,9 @@ issue with Gradle.
 - Supports the Kotlin extension functions and properties declared as private or protected members of a class, with
   proxies and reflection utils taking the extension receiver as parameter.
 - `invokeInvisible` no longer considers the member extension functions, use `invokeInvisibleExtension` instead.
+- Provides the Gradle plugin `io.aeris-consulting.catadioptre`, published on the Gradle Plugin Portal, to configure
+  Catadioptre in one line for Java and Kotlin, with Gradle 8.13 or later. The generated proxies are restored from the
+  build cache, also in Java projects. The version of the libraries can be overridden.
 
 ### Version 0.6.5
 
@@ -139,11 +142,17 @@ strings) and adds support for suspend functions.
 
 ## Versions compatibilities
 
-| Catadioptre | Java  | Kotlin      |
-|-------------|-------|-------------|
-| 1.0.+       | 11-25 | 1.9.+-2.3.+ |
-| 0.6.+       | 11-21 | 1.8.+       |
-| 0.5.+       | <= 11 | 1.8.+-1.9.+ |
+| Catadioptre | Java  | Kotlin      | KSP           | Gradle plugin |
+|-------------|-------|-------------|---------------|---------------|
+| 1.0.+       | 11-25 | 1.9.+-2.3.+ | 1.0.20+, 2.0+ | Gradle 8.13+  |
+| 0.6.+       | 11-21 | 1.8.+       | -             | -             |
+| 0.5.+       | <= 11 | 1.8.+-1.9.+ | -             | -             |
+
+The Java versions are the ones running the code using Catadioptre, the libraries are compiled for Java 11.
+The libraries are compiled for Kotlin 2.0 and do not upgrade the Kotlin libraries of the projects.
+The Gradle plugin requires Gradle 8.13 or later, the minimum version supported by KSP, running on Java 17 or later.
+It applies KSP 2.3, which requires Kotlin 2.2.10 or later: with an older version of Kotlin, apply `kotlin-kapt`
+before the plugin to use KAPT.
 
 ## Further currently known limitations
 
@@ -152,8 +161,8 @@ We are still in the development phase and improving the library as fast as we ca
 * Static code and Kotlin objects are not supported
 * There are two different annotations to enable the proxy generation for Java and Kotlin, we plan to consolidate them in
   the future
-* Integration with Gradle and Maven is not optimal, we will create plugins to make the work with Catadioptre more
-  transparent
+* Integration with Maven is not optimal, it requires a manual configuration of the processor and of the generated
+  sources
 * Members in anonymous classes are not supported, and will never be since their type cannot be named in a proxy
 
 We are heavily working to remove those limitations and improve your experience as much as possible.

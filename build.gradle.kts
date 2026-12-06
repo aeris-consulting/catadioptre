@@ -31,7 +31,6 @@ plugins {
     java
     kotlin("jvm") version "2.3.21" apply false
     kotlin("kapt") version "2.3.21" apply false
-    id("com.google.devtools.ksp") version "2.3.15" apply false
     `maven-publish`
     id("org.jreleaser") version "1.27.0"
     id("org.sonarqube") version "7.6.0.18749"
@@ -63,9 +62,23 @@ allprojects {
 
 }
 
+/**
+ * Modules published by the main build, that the Gradle plugin adds as dependencies with their Maven coordinates.
+ */
+val publishedModules = listOf("catadioptre-annotations", "catadioptre-java", "catadioptre-kotlin")
+
 subprojects {
     apply(plugin = "java")
     apply(plugin = "maven-publish")
+
+    // Uses the modules of the build instead of the artifacts that the Gradle plugin adds as dependencies.
+    configurations.configureEach {
+        resolutionStrategy.dependencySubstitution {
+            publishedModules.forEach { module ->
+                substitute(module("io.aeris-consulting:$module")).using(project(":$module"))
+            }
+        }
+    }
 
     repositories {
         mavenLocal()
@@ -246,6 +259,16 @@ tasks.register("testReport", TestReport::class) {
 tasks {
     withType<AbstractPublishToMaven> {
         enabled = false
+    }
+
+    named("check") {
+        // The functional tests of the Gradle plugin are part of the verification of Catadioptre.
+        dependsOn(gradle.includedBuild("catadioptre-gradle-plugin").task(":check"))
+    }
+
+    named("publish") {
+        // The Gradle plugin is published with the libraries, to be released together by JReleaser.
+        dependsOn(gradle.includedBuild("catadioptre-gradle-plugin").task(":publish"))
     }
 }
 

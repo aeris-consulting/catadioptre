@@ -45,3 +45,22 @@ folder `docs`.
 - With KAPT, the receiver of an extension property, dropped by KotlinPoet, is resolved from the Java signature and
   the Kotlin metadata.
 - The members of anonymous classes remain unsupported, which is documented as a definitive limitation.
+
+## Gradle plugin (CAT-13)
+
+- The plugin `io.aeris-consulting.catadioptre`, in the included build `catadioptre-gradle-plugin`, adds the
+  annotations, the processor and the reflection library for the tests, and adds the generated proxies to the test
+  sources.
+- Kotlin projects use KSP, applied when missing, or KAPT when `kotlin-kapt` is applied before Catadioptre and KSP is
+  not.
+- The directories of the proxies are outputs of the tasks running the processors (`compileJava`, `kspKotlin`,
+  `kaptKotlin`), so they are restored from the build cache after a clean, and `kapt.useBuildCache = false` is no
+  longer needed.
+- The version of the libraries can be overridden with `catadioptre { version = "..." }` or the Gradle property
+  `catadioptre.version`, to avoid being stuck with an erroneous release.
+- The Gradle TestKit functional tests run on Gradle 8.13, the minimum required by the Kotlin Gradle plugin and KSP,
+  and on the current Gradle, including an end-to-end Java build whose proxies are restored from the build cache.
+  They are part of the `check` of the main build.
+- The plugin is published to Maven Central with the other modules, and to the Gradle Plugin Portal with
+  `publishPlugins`, which requires the properties `gradle.publish.key` and `gradle.publish.secret`.
+- The test modules and the Gradle examples use the plugin.

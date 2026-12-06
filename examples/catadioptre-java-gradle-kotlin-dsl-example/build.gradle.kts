@@ -14,22 +14,16 @@
  */
 plugins {
     java
+    // Configures the annotations, the processor, the reflection library and the generated sources.
+    id("io.aeris-consulting.catadioptre")
 }
 
 description =
     "Catadioptre example in Java for Gradle with Kotlin DSL - Tests and demos the application of the annotations"
 
-// Adds the generated sources to the test sources.
-java.sourceSets["test"].java.srcDir(layout.buildDirectory.dir("generated/sources/annotationProcessor/java/catadioptre"))
-
 val junitVersion = property("junitVersion") as String
 
 dependencies {
-    compileOnly(project(":catadioptre-annotations"))
-
-    annotationProcessor(project(":catadioptre-annotations"))
-
-    testImplementation(project(":catadioptre-java"))
     testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

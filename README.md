@@ -29,6 +29,8 @@ challenges that **Catadioptre** solves and how it helps you to do it.
 Builds with Kotlin 2.3 and Gradle 9, tests on Java 11 to 25 and supports KAPT in K2 mode. The libraries target
 Kotlin 2.0 and do not force the projects to upgrade Kotlin.
 Generates the Kotlin proxy functions with KSP as well and supports the Kotlin member extensions.
+Provides a Gradle plugin, published on the Gradle Plugin Portal, to configure Catadioptre in one line, with the
+version of the libraries that can be overridden.
 
 ### Version 0.6
 
@@ -37,8 +39,14 @@ strings) and adds support for suspend functions.
 
 ## Versions compatibilities
 
-| Catadioptre | Java  | Kotlin      |
-|-------------|-------|-------------|
-| 1.0.+       | 11-25 | 1.9.+-2.3.+ |
-| 0.6.+       | 11-21 | 1.8.+       |
-| 0.5.+       | <= 11 | 1.8.+-1.9.+ |
+| Catadioptre | Java  | Kotlin      | KSP           | Gradle plugin |
+|-------------|-------|-------------|---------------|---------------|
+| 1.0.+       | 11-25 | 1.9.+-2.3.+ | 1.0.20+, 2.0+ | Gradle 8.13+  |
+| 0.6.+       | 11-21 | 1.8.+       | -             | -             |
+| 0.5.+       | <= 11 | 1.8.+-1.9.+ | -             | -             |
+
+The Java versions are the ones running the code using Catadioptre, the libraries are compiled for Java 11.
+The libraries are compiled for Kotlin 2.0 and do not upgrade the Kotlin libraries of the projects.
+The Gradle plugin requires Gradle 8.13 or later, the minimum version supported by KSP, running on Java 17 or later.
+It applies KSP 2.3, which requires Kotlin 2.2.10 or later: with an older version of Kotlin, apply `kotlin-kapt`
+before the plugin to use KAPT.
