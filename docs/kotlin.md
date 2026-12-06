@@ -251,6 +251,42 @@ Immutable extension properties have no backing field, so only the proxy to read 
 
 Members of anonymous classes are not supported and will never be, because their type cannot be named in a proxy.
 
+### Objects and companion objects
+
+The members of the object declarations and of the companion objects can be annotated as well. Their proxies are
+extension functions of the object, called like its own members:
+
+```kotlin
+object Registry {
+
+    @KTestable
+    private var lastName: String? = null
+
+    @KTestable
+    private fun register(name: String): Int = TODO()
+}
+
+class CatadioptreExample {
+
+    companion object {
+
+        @KTestable
+        private fun twice(value: Int): Int = value * 2
+    }
+}
+```
+
+```kotlin
+Registry.lastName("name")
+val lastName = Registry.lastName()
+Registry.clearLastName()
+val count = Registry.register("name")
+val result = CatadioptreExample.twice(21)
+```
+
+The backing fields of the immutable properties of the objects are static and final, and cannot be written by
+reflection: only the proxy to read them is generated.
+
 ### Limitations on the generation of extended functions for Kotlin with KAPT
 
 KSP provides the Kotlin types as declared in the source code, the following limitations only apply to KAPT, which reads

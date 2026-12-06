@@ -58,6 +58,14 @@ class CounterTest {
     }
 
     @Test
+    void shouldAccessPrivateStaticMembers() {
+        assertEquals("#", TestableCounter.prefix());
+        TestableCounter.prefix(">");
+        assertEquals(">1", TestableCounter.format(1));
+        TestableCounter.prefix("#");
+    }
+
+    @Test
     void shouldCallPrivateMethods() {
         final Counter counter = new Counter(2);
 

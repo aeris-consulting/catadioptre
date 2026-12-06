@@ -77,6 +77,56 @@ public class ReflectionFieldUtils {
 	}
 
 	/**
+	 * Sets {@code value} in the static field called {@code name} of {@code type}.
+	 * <p>
+	 * Usage: {@code ReflectionFieldUtils.setStaticField(MyClass.class, "value", 456) }
+	 * <p>
+	 * The static final fields cannot be set.
+	 *
+	 * @param type  the class declaring the field, or one of its subclasses
+	 * @param name  the name of the field
+	 * @param value the value to set on the field
+	 */
+	public static void setStaticField(Class<?> type, String name, Object value) {
+		try {
+			findField(type, name).set(null, value);
+		} catch (IllegalAccessException e) {
+			throw new CatadioptreException(e);
+		}
+	}
+
+	/**
+	 * Reads the value from the static field called {@code name} of {@code type}.
+	 * <p>
+	 * Usage: {@code int value = ReflectionFieldUtils.getStaticField(MyClass.class, "value") }
+	 *
+	 * @param type the class declaring the field, or one of its subclasses
+	 * @param name the name of the field
+	 * @param <R>  the type of the value
+	 * @return the value of the field
+	 */
+	public static <R> R getStaticField(Class<?> type, String name) {
+		try {
+			//noinspection unchecked
+			return (R) findField(type, name).get(null);
+		} catch (IllegalAccessException e) {
+			throw new CatadioptreException(e);
+		}
+	}
+
+	/**
+	 * Sets the static field called {@code name} of {@code type} to null.
+	 * <p>
+	 * Usage: {@code ReflectionFieldUtils.clearStaticField(MyClass.class, "value") }
+	 *
+	 * @param type the class declaring the field, or one of its subclasses
+	 * @param name the name of the field
+	 */
+	public static void clearStaticField(Class<?> type, String name) {
+		setStaticField(type, name, null);
+	}
+
+	/**
 	 * Searches the declared field with the provided name on the class or one of its ancestors.
 	 */
 	private static Field findField(Class<?> instanceClass, String name) {

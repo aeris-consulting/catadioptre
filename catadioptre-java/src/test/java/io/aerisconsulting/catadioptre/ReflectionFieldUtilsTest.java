@@ -83,4 +83,16 @@ class ReflectionFieldUtilsTest {
 		Assertions.assertNull(object.getInheritedValue());
 	}
 
+	@Test
+	void shouldGetSetAndClearTheInheritedStaticField() {
+		Assertions.assertEquals("static", ReflectionFieldUtils.getStaticField(ReflectionUtilsObject.class, "staticValue"));
+
+		ReflectionFieldUtils.setStaticField(ReflectionUtilsObject.class, "staticValue", "changed");
+		Assertions.assertEquals("changed", ReflectionFieldUtils.getStaticField(ParentReflectionUtilsObject.class, "staticValue"));
+
+		ReflectionFieldUtils.clearStaticField(ParentReflectionUtilsObject.class, "staticValue");
+		Assertions.assertNull(ReflectionFieldUtils.getStaticField(ReflectionUtilsObject.class, "staticValue"));
+
+		ReflectionFieldUtils.setStaticField(ParentReflectionUtilsObject.class, "staticValue", "static");
+	}
 }

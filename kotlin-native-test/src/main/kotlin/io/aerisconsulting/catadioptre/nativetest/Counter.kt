@@ -53,4 +53,26 @@ class Counter(@KTestable private val initial: Int) : Parent() {
     @KTestable
     private val Int.timesCount: Int
         get() = this * count
+
+    companion object {
+
+        @KTestable
+        private var created: Int = 0
+
+        @KTestable
+        private fun describe(value: Int): String = "#$value"
+    }
+}
+
+/**
+ * Object with private members, to verify the reachability metadata of the objects.
+ */
+@Suppress("unused")
+object Settings {
+
+    @KTestable
+    private var mode: String = "default"
+
+    @KTestable
+    private fun modeLength(): Int = mode.length
 }

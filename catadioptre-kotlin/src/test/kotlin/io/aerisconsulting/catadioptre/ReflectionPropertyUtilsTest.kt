@@ -105,6 +105,32 @@ internal class ReflectionPropertyUtilsTest {
         assertThat(value).isEqualTo(789)
     }
 
+    @Test
+    internal fun `should read, write and clear the properties of an object`() {
+        val singleton = SingletonWithInvisibleMembers
+
+        assertThat(singleton.getProperty<String?>("value")).isEqualTo("initial")
+        assertThat(singleton.getProperty<Int>("constant")).isEqualTo(42)
+
+        singleton.setProperty("value", "changed")
+        assertThat(singleton.getProperty<String?>("value")).isEqualTo("changed")
+
+        singleton.clearProperty("value")
+        assertThat(singleton.getProperty<String?>("value")).isNull()
+        singleton.setProperty("value", "initial")
+    }
+
+    @Test
+    internal fun `should read, write and clear the properties of a companion object`() {
+        val companion = ClassWithInvisibleCompanionMembers.Companion
+
+        assertThat(companion.getProperty<String?>("value")).isEqualTo("companion")
+
+        companion.setProperty("value", "changed")
+        assertThat(companion.getProperty<String?>("value")).isEqualTo("changed")
+
+        companion.clearProperty("value")
+        assertThat(companion.getProperty<String?>("value")).isNull()
+        companion.setProperty("value", "companion")
+    }
 }
-
-

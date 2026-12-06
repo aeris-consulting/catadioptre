@@ -7,6 +7,7 @@
 * [Setting a private or protected field](#setting-a-private-or-protected-field)
 * [Getting a private or protected field](#getting-a-private-or-protected-field)
 * [Executing a private or protected method](#executing-a-private-or-protected-method)
+* [Working with the static members](#working-with-the-static-members)
 
 ## Import the dependencies
 
@@ -202,6 +203,33 @@ public class CatadioptreExampleTest {
 }
 ```
 
+### Static members
+
+The static fields and methods can be annotated as well. Their proxies take no instance, and the proxies writing a
+static field return nothing:
+
+```java
+public class CatadioptreExample {
+
+	@Testable
+	private static String label = "static";
+
+	@Testable
+	private static int add(int left, int right) {
+		return left + right;
+	}
+}
+```
+
+```java
+String label = TestableCatadioptreExample.label();
+TestableCatadioptreExample.label("changed");
+TestableCatadioptreExample.clearLabel();
+int sum = TestableCatadioptreExample.add(1, 2);
+```
+
+A static final field cannot be written by reflection: only the proxy to read it is generated.
+
 ### Further examples
 
 This repository contains three different folders to demo the full configuration and usage of Catadioptre, using Gradle (
@@ -249,3 +277,14 @@ on the class `Argument`.
 
 `Argument` also allows you to specify the type of null arguments, in order to find the convenient method to be used in case of
 polymorphism: `Argument.ofNull(TheArgument.class)`.
+
+## Working with the static members
+
+The static fields and methods are accessed with the class instead of an instance:
+
+```
+ReflectionFieldUtils.setStaticField(CatadioptreExample.class, "label", "changed");
+String label = ReflectionFieldUtils.getStaticField(CatadioptreExample.class, "label");
+ReflectionFieldUtils.clearStaticField(CatadioptreExample.class, "label");
+int sum = ReflectionMethodUtils.executeInvisibleStatic(CatadioptreExample.class, "add", 1, 2);
+```

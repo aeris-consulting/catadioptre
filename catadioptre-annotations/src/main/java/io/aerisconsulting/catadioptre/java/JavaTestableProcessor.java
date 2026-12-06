@@ -193,14 +193,16 @@ public class JavaTestableProcessor extends AbstractProcessor {
     private void addTestableField(final TypeSpec.Builder typeSpecBuilder, final TypeElement declaringType,
                                   final VariableElement element, final Modifier visibility) {
         final Testable annotation = element.getAnnotation(Testable.class);
+        // A static final field cannot be written by reflection.
+        final boolean writable = !isStatic(element) || !element.getModifiers().contains(Modifier.FINAL);
 
         if (annotation.getter()) {
             buildGetterMethod(typeSpecBuilder, declaringType, element, visibility);
         }
-        if (annotation.setter()) {
+        if (annotation.setter() && writable) {
             buildSetterMethod(typeSpecBuilder, declaringType, element, visibility);
         }
-        if (annotation.clearer()) {
+        if (annotation.clearer() && writable) {
             buildClearerMethod(typeSpecBuilder, declaringType, element, visibility);
         }
     }
@@ -216,10 +218,15 @@ public class JavaTestableProcessor extends AbstractProcessor {
     private void buildGetterMethod(final Builder typeSpecBuilder, final TypeElement declaringType,
                                    final VariableElement element, final Modifier visibility) {
         final MethodSpec.Builder methodBuilder = prepareProxyMethod(declaringType,
-                MethodSpec.methodBuilder(element.getSimpleName().toString()), visibility, false)
-                .addStatement("return $T.getField(instance, $S)", ClassName.get(ReflectionFieldUtils.class),
-                        element.getSimpleName())
+                MethodSpec.methodBuilder(element.getSimpleName().toString()), visibility, false, isStatic(element))
                 .returns(TypeName.get(element.asType()));
+        if (isStatic(element)) {
+            methodBuilder.addStatement("return $T.getStaticField($T.class, $S)",
+                    ClassName.get(ReflectionFieldUtils.class), ClassName.get(declaringType), element.getSimpleName());
+        } else {
+            methodBuilder.addStatement("return $T.getField(instance, $S)", ClassName.get(ReflectionFieldUtils.class),
+                    element.getSimpleName());
+        }
         typeSpecBuilder.addMethod(methodBuilder.build());
     }
 
@@ -234,11 +241,16 @@ public class JavaTestableProcessor extends AbstractProcessor {
     private void buildSetterMethod(final Builder typeSpecBuilder, final TypeElement declaringType,
                                    final VariableElement element, final Modifier visibility) {
         final MethodSpec.Builder methodBuilder = prepareProxyMethod(declaringType,
-                MethodSpec.methodBuilder(element.getSimpleName().toString()), visibility, true)
-                .addParameter(TypeName.get(element.asType()), "value")
-                .addStatement("$T.setField(instance, $S, value)", ClassName.get(ReflectionFieldUtils.class),
-                        element.getSimpleName())
-                .addStatement("return instance");
+                MethodSpec.methodBuilder(element.getSimpleName().toString()), visibility, true, isStatic(element))
+                .addParameter(TypeName.get(element.asType()), "value");
+        if (isStatic(element)) {
+            methodBuilder.addStatement("$T.setStaticField($T.class, $S, value)",
+                    ClassName.get(ReflectionFieldUtils.class), ClassName.get(declaringType), element.getSimpleName());
+        } else {
+            methodBuilder.addStatement("$T.setField(instance, $S, value)", ClassName.get(ReflectionFieldUtils.class),
+                            element.getSimpleName())
+                    .addStatement("return instance");
+        }
         typeSpecBuilder.addMethod(methodBuilder.build());
     }
 
@@ -254,10 +266,15 @@ public class JavaTestableProcessor extends AbstractProcessor {
                                     final VariableElement element, final Modifier visibility) {
         final String capitalizedName = capitalize(element.getSimpleName().toString());
         final MethodSpec.Builder methodBuilder = prepareProxyMethod(declaringType,
-                MethodSpec.methodBuilder("clear" + capitalizedName), visibility, true)
-                .addStatement("$T.clearField(instance, $S)", ClassName.get(ReflectionFieldUtils.class),
-                        element.getSimpleName())
-                .addStatement("return instance");
+                MethodSpec.methodBuilder("clear" + capitalizedName), visibility, true, isStatic(element));
+        if (isStatic(element)) {
+            methodBuilder.addStatement("$T.clearStaticField($T.class, $S)",
+                    ClassName.get(ReflectionFieldUtils.class), ClassName.get(declaringType), element.getSimpleName());
+        } else {
+            methodBuilder.addStatement("$T.clearField(instance, $S)", ClassName.get(ReflectionFieldUtils.class),
+                            element.getSimpleName())
+                    .addStatement("return instance");
+        }
         typeSpecBuilder.addMethod(methodBuilder.build());
     }
 
@@ -278,13 +295,18 @@ public class JavaTestableProcessor extends AbstractProcessor {
     private void addTestableMethod(final TypeSpec.Builder typeSpecBuilder, final TypeElement declaringType,
                                    final ExecutableElement element, final Modifier visibility) {
         final MethodSpec.Builder methodBuilder = prepareProxyMethod(declaringType,
-                MethodSpec.methodBuilder(element.getSimpleName().toString()), visibility, false)
+                MethodSpec.methodBuilder(element.getSimpleName().toString()), visibility, false, isStatic(element))
                 .returns(TypeName.get(element.getReturnType()));
         element.getTypeParameters().forEach(e -> methodBuilder.addTypeVariable(TypeVariableName.get(e)));
         element.getParameters().forEach(p -> methodBuilder.addParameter(
                 ParameterSpec.builder(TypeName.get(p.asType()), p.getSimpleName().toString()).build()));
         String params = element.getParameters().stream().map(p -> p.getSimpleName().toString())
                 .collect(Collectors.joining(","));
+        if (element.getParameters().size() == 1 && element.getParameters().get(0).asType().getKind() == TypeKind.ARRAY) {
+            // A single array would be spread as the variable arguments of the reflection utils, instead of being
+            // passed as one argument.
+            params = "(Object) " + params;
+        }
         if (!params.isEmpty()) {
             params = ", " + params;
         }
@@ -294,9 +316,15 @@ public class JavaTestableProcessor extends AbstractProcessor {
         } else {
             returnStatement = "return ";
         }
-        methodBuilder.addStatement(returnStatement + "$T.executeInvisible(instance, $S" + params + ")",
-                ClassName.get(ReflectionMethodUtils.class),
-                element.getSimpleName().toString());
+        if (isStatic(element)) {
+            methodBuilder.addStatement(returnStatement + "$T.executeInvisibleStatic($T.class, $S" + params + ")",
+                    ClassName.get(ReflectionMethodUtils.class), ClassName.get(declaringType),
+                    element.getSimpleName().toString());
+        } else {
+            methodBuilder.addStatement(returnStatement + "$T.executeInvisible(instance, $S" + params + ")",
+                    ClassName.get(ReflectionMethodUtils.class),
+                    element.getSimpleName().toString());
+        }
         typeSpecBuilder.addMethod(methodBuilder.build());
     }
 
@@ -307,21 +335,31 @@ public class JavaTestableProcessor extends AbstractProcessor {
      * @param methodBuilder       the builder for the proxy method to complete
      * @param visibility          the visibility of the proxy method
      * @param returnsInstanceType specifies if the returned type is the same as declaringType.
+     * @param staticMember        specifies if the proxied member is static, then the proxy has no instance parameter
+     *                            and returns nothing instead of the instance.
      */
     private MethodSpec.Builder prepareProxyMethod(final TypeElement declaringType,
-                                                  final MethodSpec.Builder methodBuilder, final Modifier visibility, final boolean returnsInstanceType) {
-        methodBuilder
-                .addTypeVariable(
-                        TypeVariableName.get(INSTANCE_PARAM_TYPE, specificationUtils.createTypeName(declaringType)))
-                .addModifiers(Modifier.STATIC)
-                .addParameter(TypeVariableName.get(INSTANCE_PARAM_TYPE), "instance");
-        declaringType.getTypeParameters().forEach(e -> methodBuilder.addTypeVariable(TypeVariableName.get(e)));
+                                                  final MethodSpec.Builder methodBuilder, final Modifier visibility,
+                                                  final boolean returnsInstanceType, final boolean staticMember) {
+        methodBuilder.addModifiers(Modifier.STATIC);
+        if (!staticMember) {
+            methodBuilder
+                    .addTypeVariable(
+                            TypeVariableName.get(INSTANCE_PARAM_TYPE, specificationUtils.createTypeName(declaringType)))
+                    .addParameter(TypeVariableName.get(INSTANCE_PARAM_TYPE), "instance");
+            // The type variables of the class cannot be used by the static members.
+            declaringType.getTypeParameters().forEach(e -> methodBuilder.addTypeVariable(TypeVariableName.get(e)));
+        }
         if (visibility != null) {
             methodBuilder.addModifiers(visibility);
         }
-        if (returnsInstanceType) {
+        if (returnsInstanceType && !staticMember) {
             methodBuilder.returns(TypeVariableName.get(INSTANCE_PARAM_TYPE));
         }
         return methodBuilder;
+    }
+
+    private static boolean isStatic(final Element element) {
+        return element.getModifiers().contains(Modifier.STATIC);
     }
 }

@@ -59,6 +59,25 @@ public class ReflectionMethodUtils {
 	 * @return the result of the execution of the method {@code name} on {@code instance}
 	 */
 	public static <T> T executeInvisible(Object instance, String name, Object... value) {
+		return execute(instance.getClass(), instance, name, value);
+	}
+
+	/**
+	 * Executes a static method that cannot be accessible in the caller scope.
+	 * <p>
+	 * Usage: {@code int value = ReflectionMethodUtils.executeInvisibleStatic(MyClass.class, "compute", 1, 2) }
+	 *
+	 * @param type  the class declaring the method, or one of its subclasses
+	 * @param name  the name of the method to execute
+	 * @param value the arguments to pass to the method, see {@link Argument} to pass null values
+	 * @param <T>   the type of the result
+	 * @return the result of the execution of the static method {@code name}
+	 */
+	public static <T> T executeInvisibleStatic(Class<?> type, String name, Object... value) {
+		return execute(type, null, name, value);
+	}
+
+	private static <T> T execute(Class<?> type, Object instance, String name, Object... value) {
 		final Argument[] argumentsDefinitions = new Argument[value.length];
 		final ArrayList<Object> argumentsValues = new ArrayList<>();
 		for (int i = 0; i < value.length; i++) {
@@ -75,7 +94,7 @@ public class ReflectionMethodUtils {
 						+ " is null and its type cannot be detected. Use Argument.ofNull() instead.");
 			}
 		}
-		final Method method = findMethod(instance.getClass(), name, argumentsDefinitions);
+		final Method method = findMethod(type, name, argumentsDefinitions);
 		try {
 			//noinspection unchecked
 			return (T) method.invoke(instance, argumentsValues.toArray());

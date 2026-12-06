@@ -14,6 +14,7 @@
  */
 package io.aerisconsulting.catadioptre
 
+import java.lang.reflect.Modifier
 import kotlin.reflect.KMutableProperty
 import kotlin.reflect.KProperty1
 import kotlin.reflect.jvm.isAccessible
@@ -34,13 +35,17 @@ class DynamicSetter<T>(
     }
 
     private fun set(value: Any?) {
-        if (property is KMutableProperty<*>) {
+        val field = property.javaField
+        // The private properties of the objects without accessors are static fields, that the Kotlin reflection
+        // expects to be set without the instance of the object.
+        val staticField = field != null && Modifier.isStatic(field.modifiers)
+        if (property is KMutableProperty<*> && !staticField) {
             property.isAccessible = true
             property.setter.call(instance, value)
         } else {
-            property.javaField!!.also {
+            field!!.also {
                 it.isAccessible = true
-                it.set(instance, value)
+                it.set(instance.takeUnless { staticField }, value)
             }
         }
     }
