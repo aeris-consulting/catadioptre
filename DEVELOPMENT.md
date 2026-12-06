@@ -141,3 +141,13 @@ folder `docs`.
   (`SELF extends Base<SELF>`) caused a `StackOverflowError`.
 - Tests: `MixedSourcesTest` in `kotlin-test` and `kotlin-kapt-test` (which now also compiles `kotlin-test/src/main/java`)
   covers a Java class in a Kotlin project, the absence of proxies in the other language, and the deprecated alias.
+
+## Tests of the error paths and the annotation options (CAT-19)
+
+- Takes over what was still relevant in the branch `techdebt/additional-tests-to-improve`, after measuring the
+  coverage of `catadioptre-java` and `catadioptre-kotlin` with JaCoCo: the error paths, `Argument.ofNull`, the
+  typed null arguments in Kotlin, the setter of a mutable Kotlin property, and the options of `@Testable` on the Java
+  fields (`AnnotationOptionsTest` in `java-test`).
+- Not taken over: the Java proxies written with the `Filer` (they would move to the main sources), the tests of the
+  processors with compile-testing (they need that change and duplicate the test modules), and the unit tests of the
+  internal classes `Argument`, `Parameter` and `Finders`, whose behaviours are tested through the public API.

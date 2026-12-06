@@ -18,6 +18,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 internal class ReflectionPropertyUtilsTest {
 
@@ -132,5 +133,32 @@ internal class ReflectionPropertyUtilsTest {
         companion.clearProperty("value")
         assertThat(companion.getProperty<String?>("value")).isNull()
         companion.setProperty("value", "companion")
+    }
+
+    @Test
+    internal fun `should set a mutable property`() {
+        // given
+        val instance = ReflectionUtilsObject()
+
+        // when
+        instance.setProperty("counter", 12)
+
+        // then
+        assertThat(instance.visibleCounter).isEqualTo(12)
+        assertThat(instance.getProperty<Int>("counter")).isEqualTo(12)
+    }
+
+    @Test
+    internal fun `should fail when the property does not exist`() {
+        // given
+        val instance = ReflectionUtilsObject()
+
+        // when
+        val readFailure = assertThrows<IllegalArgumentException> { instance.getProperty<Int>("unknown") }
+        val writeFailure = assertThrows<IllegalArgumentException> { instance.setProperty("unknown", 1) }
+
+        // then
+        assertThat(readFailure.message).isEqualTo("The property unknown could not be found")
+        assertThat(writeFailure.message).isEqualTo("The property unknown could not be found")
     }
 }

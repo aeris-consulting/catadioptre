@@ -27,8 +27,13 @@ class ReflectionUtilsObject(
     inheritedValue: Int = 789
 ) : ParentReflectionUtilsObject(inheritedValue) {
 
+    private var counter: Int = 0
+
     val visibleValue: Int?
         get() = value
+
+    val visibleCounter: Int
+        get() = counter
 
     val visibleInheritedValue: Int
         get() = returnInheritedValue()
