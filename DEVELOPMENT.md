@@ -87,3 +87,10 @@ folder `docs`.
   the metadata repository of the Native Build Tools, not supported by GraalVM for JDK 21. The CI runs them on
   GraalVM 25.
 - `ReachabilityMetadataTest` in `java-test` and `kotlin-test` verifies the content of the metadata on the JVM.
+
+## Variable arguments of primitive types (CAT-18)
+
+- A Kotlin `vararg` of a non-nullable primitive type is compiled as a primitive array (`IntArray`, `LongArray`...),
+  which is not an `Array<*>`. `DynamicCall.getArgument` passes the received array as is when it has the type of the
+  parameter, and otherwise copies its elements, primitive arrays included, into an array of the parameter type.
+- `PrimitiveVarargsTest` in `kotlin-test` covers the eight primitive types through the proxies, with KSP and KAPT.

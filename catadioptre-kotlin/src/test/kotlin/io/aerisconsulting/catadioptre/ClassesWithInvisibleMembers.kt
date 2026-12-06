@@ -111,6 +111,10 @@ class MemberExtensionsObject : ParentMemberExtensionsObject() {
 
     private suspend fun Int.plusFactor(): Int = this + factor
 
+    private fun Int.plusAll(vararg values: Int): Int = this + values.sum()
+
+    private suspend fun Int.suspendedPlusAll(vararg values: Long): Long = this + values.sum()
+
     private fun timesFactor(value: Int): Int = value * factor
 
     private var String.stored: Int?

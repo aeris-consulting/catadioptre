@@ -62,6 +62,26 @@ internal class ReflectionExtensionUtilsTest {
     }
 
     @Test
+    internal fun `should execute a member extension function with a primitive vararg`() {
+        val instance = MemberExtensionsObject()
+
+        val result: Int = instance.invokeInvisibleExtension("plusAll", 1, intArrayOf(2, 3))
+        val withoutValue: Int = instance.invokeInvisibleExtension("plusAll", 1, named("values", intArrayOf()))
+
+        assertThat(result).isEqualTo(6)
+        assertThat(withoutValue).isEqualTo(1)
+    }
+
+    @Test
+    internal fun `should execute a suspend member extension function with a primitive vararg`() = runBlocking {
+        val instance = MemberExtensionsObject()
+
+        val result: Long = instance.coInvokeInvisibleExtension("suspendedPlusAll", 1, longArrayOf(2, 3))
+
+        assertThat(result).isEqualTo(6L)
+    }
+
+    @Test
     internal fun `should execute a suspend member extension function`() = runBlocking {
         val instance = MemberExtensionsObject()
 
