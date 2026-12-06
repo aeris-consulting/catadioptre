@@ -21,7 +21,7 @@ description = "Module to test the annotation processing for Java"
 // Adds the generated sources to the test sources.
 java.sourceSets["test"].java.srcDir(layout.buildDirectory.dir("generated/sources/annotationProcessor/java/catadioptre"))
 
-val junitVersion: String by project
+val junitVersion = property("junitVersion") as String
 
 dependencies {
     compileOnly(project(":catadioptre-annotations"))
@@ -30,8 +30,8 @@ dependencies {
     annotationProcessor(project(":catadioptre-annotations"))
 
     testImplementation(project(":catadioptre-java"))
-    testImplementation("org.assertj:assertj-core:3.20.2")
-    testImplementation("org.mockito:mockito-junit-jupiter:4.0.0")
+    testImplementation("org.assertj:assertj-core:3.27.7")
+    testImplementation("org.mockito:mockito-junit-jupiter:5.25.0")
     testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

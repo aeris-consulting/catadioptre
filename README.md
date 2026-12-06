@@ -24,6 +24,11 @@ challenges that **Catadioptre** solves and how it helps you to do it.
 
 ## Changes
 
+### Version 1.0
+
+Builds with Kotlin 2.3 and Gradle 9, tests on Java 11 to 25 and supports KAPT in K2 mode. The libraries target
+Kotlin 2.0 and do not force the projects to upgrade Kotlin.
+
 ### Version 0.6
 
 Better support of the Kotlin functions, keeps the varargs arguments and the Kotlin types (collections, numbers,
@@ -33,5 +38,6 @@ strings) and adds support for suspend functions.
 
 | Catadioptre | Java  | Kotlin      |
 |-------------|-------|-------------|
+| 1.0.+       | 11-25 | 1.9.+-2.3.+ |
 | 0.6.+       | 11-21 | 1.8.+       |
 | 0.5.+       | <= 11 | 1.8.+-1.9.+ |

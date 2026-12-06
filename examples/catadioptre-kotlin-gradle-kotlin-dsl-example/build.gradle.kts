@@ -31,8 +31,8 @@ kotlin {
         freeCompilerArgs.add("-Xsuppress-version-warnings")
     }
 }
-val junitVersion: String by project
-val assertkVersion: String by project
+val junitVersion = property("junitVersion") as String
+val assertkVersion = property("assertkVersion") as String
 
 kapt.useBuildCache = false
 

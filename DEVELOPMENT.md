@@ -1,0 +1,21 @@
+# Development notes
+
+Implementation notes for the contributors to Catadioptre, one section per change. The user documentation is in the
+folder `docs`.
+
+## Build and compatibility (CAT-11)
+
+- Catadioptre is built with Kotlin 2.3.21 and Gradle 9.9.3, and the artifacts target the Java 11 bytecode.
+- The tests run by default on the JVM running Gradle. The Gradle property `testJavaVersion` runs them on another
+  JVM, for example `./gradlew check -PtestJavaVersion=17`. The JDK is provisioned by the Foojay toolchain resolver
+  when it is not installed.
+- The CI matrix runs the tests on the Java LTS versions 11, 17, 21 and 25, the build itself running on Java 25.
+- KAPT runs in K2 mode.
+- The published modules (`catadioptre-*`) are compiled with the API and language versions 2.0 and
+  `coreLibrariesVersion` 2.0.21, so that their metadata is readable by Kotlin 1.9 and later, and that they do not
+  upgrade `kotlin-stdlib` and `kotlin-reflect` in the projects. The compiler stays on Kotlin 2.3: the language
+  version 2.0 is deprecated by Kotlin 2.3, its warning is suppressed.
+- The processors run in their own classpath: `kotlin-metadata-jvm` stays on the latest version, to read the
+  metadata of the classes compiled with the latest Kotlin.
+- Verified with consumer projects compiling and running proxies with Kotlin 1.9.25, 2.0.21, 2.1.21, 2.2.21 and
+  2.3.21.

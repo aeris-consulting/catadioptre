@@ -55,10 +55,9 @@ public class JavaTestableProcessor extends AbstractProcessor {
 
     @Override
     public SourceVersion getSupportedSourceVersion() {
-        // The maximal supported is the 21. But when running with a lower JDK, the enum SourceVersion.RELEASE_21
-        // does not exist. So a fallback is done onto the latest source version of the current JDK.
-        final Optional<SourceVersion> expectedRelease = Arrays.stream(SourceVersion.values()).filter((version) -> "RELEASE_21".equals(version.name())).findFirst();
-        return expectedRelease.orElse(SourceVersion.latest());
+        // The processor only relies on the language model, which remains compatible across the Java versions.
+        // Supporting the latest version of the running compiler avoids warnings with the most recent JDKs.
+        return SourceVersion.latestSupported();
     }
 
     @Override
