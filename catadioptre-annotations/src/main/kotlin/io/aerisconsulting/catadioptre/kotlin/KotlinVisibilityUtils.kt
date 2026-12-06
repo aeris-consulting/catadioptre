@@ -10,7 +10,6 @@ import com.squareup.kotlinpoet.metadata.specs.ClassInspector
 import com.squareup.kotlinpoet.metadata.specs.toTypeSpec
 import com.squareup.kotlinpoet.tag
 import java.util.concurrent.ConcurrentHashMap
-import javax.annotation.processing.Messager
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Modifier
 import javax.lang.model.element.TypeElement
@@ -22,7 +21,6 @@ import javax.lang.model.type.TypeMirror
 import javax.lang.model.type.TypeVariable
 import javax.lang.model.type.WildcardType
 import javax.lang.model.util.Elements
-import javax.tools.Diagnostic.Kind
 import kotlin.metadata.KmClass
 import kotlin.metadata.Visibility
 import kotlin.metadata.visibility
@@ -30,8 +28,7 @@ import kotlin.metadata.visibility
 @DelicateKotlinPoetApi("Awareness of delicate aspect")
 internal class KotlinVisibilityUtils(
     private val classInspector: ClassInspector,
-    private val elementsUtils: Elements,
-    private val messager: Messager
+    private val elementsUtils: Elements
 ) {
 
     /**
@@ -63,19 +60,14 @@ internal class KotlinVisibilityUtils(
     }
 
     /**
-     * Determines whether all the types in the context of a property of type [typeName] enclosed in [typeSpec]
+     * Determines whether all the types in the context of a property of type [typeName] enclosed in [typeElement]
      * can be accessible from a public method of the module.
      *
-     * @param typeSpec the enclosing type of the property to check
+     * @param typeElement the enclosing type of the property to check
      * @param typeName the type of the property to check
      */
-    fun detectLowestVisibility(typeSpec: TypeSpec, typeName: TypeName): KModifier {
-        val collectedVisibilities = mutableSetOf<KClassVisibility>()
-        if (KModifier.INTERNAL in typeSpec.modifiers) {
-            collectedVisibilities += KClassVisibility.INTERNAL
-        } else if (KModifier.PRIVATE in typeSpec.modifiers) {
-            collectedVisibilities += KClassVisibility.PRIVATE
-        }
+    fun detectLowestVisibility(typeElement: TypeElement, typeName: TypeName): KModifier {
+        val collectedVisibilities = mutableSetOf(visibilityOf(typeElement))
         collectVisibilities(typeName, collectedVisibilities)
         return collectedVisibilities.minByOrNull { it.ordinal }?.klassModifiers?.first() ?: KModifier.PUBLIC
     }
@@ -84,7 +76,6 @@ internal class KotlinVisibilityUtils(
         typeName: TypeName,
         collectedVisibilities: MutableSet<KClassVisibility>
     ) {
-        messager.printMessage(Kind.OTHER, "Collecting visibility of type $typeName")
         if (typeName is ParameterizedTypeName) {
             collectVisibilities(typeName.rawType, collectedVisibilities)
             typeName.typeArguments.forEach {
@@ -168,23 +159,32 @@ internal class KotlinVisibilityUtils(
         collectedVisibilities: MutableSet<KClassVisibility>,
         visitedTypes: MutableSet<TypeMirror>
     ) {
-        val element = (type.asElement() as TypeElement)
-        val typeVisibility = visibilityCache.computeIfAbsent(element.toString()) {
-            val kmClass = typesCache.computeIfAbsent(element.toString()) {
+        collectedVisibilities.add(visibilityOf(type.asElement() as TypeElement))
+        type.typeArguments.forEach { typeArgument ->
+            collectVisibilities(typeArgument, collectedVisibilities, visitedTypes)
+        }
+    }
+
+    /**
+     * Determines the effective visibility of [element], considering the ones of its enclosing types.
+     */
+    private fun visibilityOf(element: TypeElement): KClassVisibility {
+        val name = element.toString()
+        return visibilityCache[name] ?: run {
+            val kmClass = typesCache.computeIfAbsent(name) {
                 runCatching { element.toTypeSpec(false, classInspector).tag<KmClass>() }.getOrNull()
             }
-            when {
+            val ownVisibility = when {
                 kmClass?.visibility == Visibility.PRIVATE -> KClassVisibility.PRIVATE
                 kmClass?.visibility == Visibility.INTERNAL -> KClassVisibility.INTERNAL
                 Modifier.PRIVATE in element.modifiers -> KClassVisibility.PRIVATE
                 Modifier.PROTECTED in element.modifiers -> KClassVisibility.PRIVATE
                 else -> KClassVisibility.PUBLIC
             }
+            val visibility = listOfNotNull(ownVisibility, (element.enclosingElement as? TypeElement)?.let(::visibilityOf))
+                .minBy { it.ordinal }
+            visibilityCache[name] = visibility
+            visibility
         }
-        collectedVisibilities.add(typeVisibility)
-        type.typeArguments.forEach { typeArgument ->
-            collectVisibilities(typeArgument, collectedVisibilities, visitedTypes)
-        }
-
     }
 }

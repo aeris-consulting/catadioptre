@@ -103,7 +103,7 @@ public class JavaTestableProcessor extends AbstractProcessor {
                         .add(element);
             } else {
                 processingEnv.getMessager().printMessage(Kind.WARNING,
-                        "[Catadioptre] No proxy is generated for " + element
+                        "[Catadioptre] No proxy could be generated for " + describe(element)
                                 + ", because only the fields and methods are supported",
                         element);
             }
@@ -112,6 +112,17 @@ public class JavaTestableProcessor extends AbstractProcessor {
         annotatedElementsByDeclaringType.forEach(this::generateProxyMethods);
         // The annotation is not claimed, so that the Kotlin processor also receives it.
         return false;
+    }
+
+    /**
+     * Describes the annotated {@code element} in the messages to the user.
+     */
+    private static String describe(final Element element) {
+        if (element.getKind() == ElementKind.CONSTRUCTOR) {
+            return "the constructor of " + ((TypeElement) element.getEnclosingElement()).getQualifiedName();
+        }
+        return element instanceof TypeElement ? ((TypeElement) element).getQualifiedName().toString()
+                : element.toString();
     }
 
     /**
@@ -144,8 +155,9 @@ public class JavaTestableProcessor extends AbstractProcessor {
                     final String methodSignature = declaringType.getQualifiedName() + "." + methodElement;
                     processingEnv.getMessager().printMessage(
                             Diagnostic.Kind.WARNING,
-                            "[Catadioptre] Cannot generate the proxy method for the function " + methodSignature
-                                    + ", one of the used type has a too low visibility"
+                            "[Catadioptre] No proxy could be generated for the method " + methodSignature
+                                    + ", because its class or one of the types it uses is private",
+                            methodElement
                     );
                 }
             } else if (element instanceof VariableElement) {
@@ -159,8 +171,9 @@ public class JavaTestableProcessor extends AbstractProcessor {
                             declaringType.getQualifiedName() + "." + variableElement.getSimpleName();
                     processingEnv.getMessager().printMessage(
                             Diagnostic.Kind.WARNING,
-                            "[Catadioptre] Cannot generate the proxy method for the function " + fieldSignature
-                                    + ", the type of the declaring class or the field has a too low visibility"
+                            "[Catadioptre] No proxy could be generated for the field " + fieldSignature
+                                    + ", because its class or its type is private",
+                            variableElement
                     );
                 }
             }

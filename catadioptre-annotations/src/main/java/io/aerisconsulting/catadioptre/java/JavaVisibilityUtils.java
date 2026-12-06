@@ -5,6 +5,7 @@ import java.util.Set;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
+import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
@@ -47,6 +48,9 @@ class JavaVisibilityUtils {
 	 * @param variableElement the element to inspect
 	 */
 	static boolean canBePublic(final VariableElement variableElement) {
+		if (isPrivate(variableElement.getEnclosingElement())) {
+			return false;
+		}
 		final Set<Modifier> collectedModifiers = new HashSet<>();
 		collectVisibilities(variableElement.asType(), collectedModifiers, new HashSet<>());
 		return !collectedModifiers.contains(Modifier.PRIVATE);
@@ -60,7 +64,7 @@ class JavaVisibilityUtils {
 	 */
 	private static void collectVisibilities(final ExecutableElement methodElement,
 			final Set<Modifier> collectedModifiers) {
-		if (methodElement.getEnclosingElement().getModifiers().contains(Modifier.PRIVATE)) {
+		if (isPrivate(methodElement.getEnclosingElement())) {
 			// If the class is private, we cannot generate proxy for its methods.
 			collectedModifiers.add(Modifier.PRIVATE);
 		} else {
@@ -111,8 +115,7 @@ class JavaVisibilityUtils {
 	 */
 	private static void collectVisibilities(final DeclaredType type, final Set<Modifier> collectedModifiers,
 			final Set<Element> visitedTypeVariables) {
-		final Element element = type.asElement();
-		if (element.getModifiers().contains(Modifier.PRIVATE)) {
+		if (isPrivate(type.asElement())) {
 			collectedModifiers.add(Modifier.PRIVATE);
 		} else {
 			collectedModifiers.add(Modifier.PUBLIC);
@@ -120,6 +123,23 @@ class JavaVisibilityUtils {
 		for (final TypeMirror typeArgument : type.getTypeArguments()) {
 			collectVisibilities(typeArgument, collectedModifiers, visitedTypeVariables);
 		}
+	}
+
+	/**
+	 * Specifies whether the type cannot be referenced from another class of its package, because it or one of its
+	 * enclosing types is private.
+	 *
+	 * @param typeElement the type to inspect
+	 */
+	private static boolean isPrivate(final Element typeElement) {
+		Element element = typeElement;
+		while (element instanceof TypeElement) {
+			if (element.getModifiers().contains(Modifier.PRIVATE)) {
+				return true;
+			}
+			element = element.getEnclosingElement();
+		}
+		return false;
 	}
 
 }

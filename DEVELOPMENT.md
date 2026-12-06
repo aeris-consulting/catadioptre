@@ -151,3 +151,22 @@ folder `docs`.
 - Not taken over: the Java proxies written with the `Filer` (they would move to the main sources), the tests of the
   processors with compile-testing (they need that change and duplicate the test modules), and the unit tests of the
   internal classes `Argument`, `Parameter` and `Finders`, whose behaviours are tested through the public API.
+
+## Failure reporting of the processors (CAT-20)
+
+- `catadioptre-annotations` compiles sources with the processors in its tests: javac (`javax.tools`) for
+  `JavaTestableProcessor`, kotlin-compile-testing (`dev.zacsweers.kctfork` 0.12.1, the version built for Kotlin 2.3)
+  for KAPT and KSP. The compiler and KSP are aligned on the versions of the build. KAPT accesses the internals of
+  javac: the test task opens the packages of `jdk.compiler`.
+- The Gradle TestKit tests of the plugin cannot do it: the libraries of the current version are not published.
+- Each test asserts the warnings of Catadioptre with the position of the element, that no proxy is generated for the
+  rejected members, and that the generated proxies compile with the warnings as errors and run.
+- Fixed: the crash of KAPT on the top-level declarations (`toTypeSpec` on a file facade, detected with the kind of
+  `kotlin.Metadata`), the elements silently ignored by KAPT (classes, constructors, fields) and KSP (plain constructor
+  parameters), the members of a class nested in a private class (the effective visibility now considers the enclosing
+  types in `JavaVisibilityUtils` and `KotlinVisibilityUtils`), and the descriptions of constructors.
+- The messages are aligned across the processors: "No proxy could be generated for ..., because ...".
+- Removed the noise of KAPT: the note for each collected type, and the note in the pure Java builds, where the Kotlin
+  processor cannot initialize. A warning is reported when Kotlin elements are annotated but the Kotlin tools are
+  missing.
+- KAPT reports the positions in its Java stubs, unless `kapt { mapDiagnosticLocations = true }` is set.
