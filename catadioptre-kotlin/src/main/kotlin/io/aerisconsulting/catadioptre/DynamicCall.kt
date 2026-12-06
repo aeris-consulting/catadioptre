@@ -82,17 +82,16 @@ internal class DynamicCall<T>(
     }
 
     private fun getArgument(parameter: KParameter, value: Any?): Pair<KParameter, Any?> {
-        @Suppress("UNCHECKED_CAST")
         val result = if (parameter.isVararg) {
-            val parameterType = (parameter.type.classifier as KClass<Array<*>>)
+            // The type of the array is not always an Array<*>, but also an array of primitives, like IntArray.
+            val parameterType = parameter.type.classifier as KClass<*>
             if (value != null) {
-                val values = value.takeIf { it is Array<*> } as? Array<*> ?: arrayOf(value)
-                // Cast the received array or create one with the right type and copy the values.
-                parameterType.safeCast(values) ?: java.lang.reflect.Array.newInstance(
-                    parameterType.java.componentType,
-                    values.size
-                ).also {
-                    values.forEachIndexed { index, v -> java.lang.reflect.Array.set(it, index, v) }
+                // Uses the received array when it has the type of the parameter, or creates one of the right type
+                // and copies the values, which are converted from or to primitives when required.
+                parameterType.safeCast(value) ?: elementsOf(value).let { values ->
+                    java.lang.reflect.Array.newInstance(parameterType.java.componentType, values.size).also {
+                        values.forEachIndexed { index, v -> java.lang.reflect.Array.set(it, index, v) }
+                    }
                 }
             } else {
                 // Create an empty array if the value is null.
@@ -103,6 +102,17 @@ internal class DynamicCall<T>(
         }
 
         return parameter to result
+    }
+
+    /**
+     * Lists the elements of [value] when it is an array, including an array of primitives, or [value] itself otherwise.
+     */
+    private fun elementsOf(value: Any): List<Any?> {
+        return when {
+            value is Array<*> -> value.asList()
+            value.javaClass.isArray -> List(java.lang.reflect.Array.getLength(value)) { java.lang.reflect.Array.get(value, it) }
+            else -> listOf(value)
+        }
     }
 
     fun withArgs(vararg values: Any?) {

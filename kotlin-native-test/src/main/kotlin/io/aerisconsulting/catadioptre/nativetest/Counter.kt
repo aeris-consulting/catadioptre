@@ -30,8 +30,8 @@ class Counter(@KTestable private val initial: Int) : Parent() {
     private var label: String? = "counter"
 
     @KTestable
-    private fun add(value: Int, vararg others: Int?): Int {
-        count += value + others.sumOf { it ?: 0 }
+    private fun add(value: Int, vararg others: Int): Int {
+        count += value + others.sum()
         return count
     }
 

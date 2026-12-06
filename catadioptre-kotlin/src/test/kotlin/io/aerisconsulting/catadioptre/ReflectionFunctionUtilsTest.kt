@@ -111,6 +111,22 @@ internal class ReflectionFunctionUtilsTest {
     }
 
     @Test
+    internal fun `should execute a private function with a primitive array as vararg`() {
+        // given
+        val instance = ReflectionUtilsObject()
+
+        // when
+        val positional: Int = instance.invokeInvisible("inheritedDivideSum", 2, intArrayOf(1, 3, 6))
+        val named: Int = instance.invokeInvisible("inheritedDivideSum", 2, named("values", intArrayOf(4, 6)))
+        val empty: Int = instance.invokeInvisible("inheritedDivideSum", 2, named("values", intArrayOf()))
+
+        // then
+        assertThat(positional).isEqualTo(5)
+        assertThat(named).isEqualTo(5)
+        assertThat(empty).isEqualTo(0)
+    }
+
+    @Test
     internal fun `should execute a private function with an argument and null for the vararg`() {
         // given
         val instance = ReflectionUtilsObject()
@@ -280,6 +296,18 @@ internal class ReflectionFunctionUtilsTest {
 
         // when
         val value: Int = instance.coInvokeInvisible("divideSum", 2, vararg(1, 3, 6))
+
+        // then
+        assertThat(value).isEqualTo(5)
+    }
+
+    @Test
+    internal fun `should execute a private suspended function with a primitive array as vararg`() = runBlocking {
+        // given
+        val instance = SuspendedReflectionUtilsObject()
+
+        // when
+        val value: Int = instance.coInvokeInvisible("inheritedDivideSum", 2, named("values", intArrayOf(1, 3, 6)))
 
         // then
         assertThat(value).isEqualTo(5)

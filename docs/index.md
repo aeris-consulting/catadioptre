@@ -124,6 +124,7 @@ Catadioptre generates: the tests using them can only run on a JVM.
   Catadioptre in one line for Java and Kotlin, with Gradle 8.13 or later. The generated proxies are restored from the
   build cache, also in Java projects. The version of the libraries can be overridden.
 - Generates the GraalVM reachability metadata of the proxies, to run the tests in a native image.
+- Fixes the call of the Kotlin functions having a variable argument of a primitive type, like `vararg values: Int`.
 
 ### Version 0.6.5
 
