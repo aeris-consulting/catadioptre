@@ -98,6 +98,7 @@ class CatadioptrePluginTest {
         assertThat(configuration).contains(
                 "plugin:ksp=false",
                 "plugin:kapt=true",
+                "kapt:mapDiagnosticLocations=true",
                 "dependency:compileOnly=catadioptre-annotations:" + PLUGIN_VERSION,
                 "dependency:kapt=catadioptre-annotations:" + PLUGIN_VERSION,
                 "dependency:testImplementation=catadioptre-kotlin:" + PLUGIN_VERSION,
@@ -129,8 +130,18 @@ class CatadioptrePluginTest {
                 .inspect();
 
         assertThat(configuration)
-                .contains("dependency:ksp=catadioptre-annotations:" + PLUGIN_VERSION)
+                .contains("dependency:ksp=catadioptre-annotations:" + PLUGIN_VERSION, "kapt:mapDiagnosticLocations=false")
                 .noneMatch(line -> line.startsWith("dependency:kapt"));
+    }
+
+    @Test
+    void shouldKeepTheMappingOfTheKaptDiagnosticsDisabledByTheProject() {
+        final List<String> configuration = new TestProject(projectDirectory, TestProject.CURRENT_GRADLE)
+                .buildScript("plugins {\n  id 'org.jetbrains.kotlin.jvm'\n  id 'org.jetbrains.kotlin.kapt'\n"
+                        + "  id 'io.aeris-consulting.catadioptre'\n}\nkapt { mapDiagnosticLocations = false }")
+                .inspect();
+
+        assertThat(configuration).contains("kapt:mapDiagnosticLocations=false");
     }
 
     @ParameterizedTest(name = "Gradle {0}")
