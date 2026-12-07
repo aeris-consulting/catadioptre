@@ -182,3 +182,12 @@ folder `docs`.
 - The Java proxy class of a nested class concatenates the simple names of the enclosing classes, as `ProxyGenerator`
   already does for the Kotlin proxy files: `Outer.Inner` gives `TestableOuterInner`. Only the innermost name was used,
   which conflicted with the proxies of a class of the package with the same name.
+
+## Publication of the Gradle plugin (CAT-24)
+
+- The workflow `gradle-plugin-portal.yml` publishes the plugin to the Gradle Plugin Portal when a tag `v<version>` is
+  pushed, or on demand from such a tag. It refuses the snapshot versions and the tags not matching `project.version`,
+  and runs the tests of the plugin first.
+- The API key of the portal is provided by the repository secrets `GRADLE_PUBLISH_KEY` and `GRADLE_PUBLISH_SECRET`,
+  read by `publishPlugins` from the environment variables of the same name.
+- A version cannot be published twice to the portal: create a new version to fix a published plugin.

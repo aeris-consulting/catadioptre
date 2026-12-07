@@ -1,0 +1,50 @@
+name: Publish the Gradle plugin
+
+# Publishes the plugin io.aeris-consulting.catadioptre to the Gradle Plugin Portal, when a release is tagged or on
+# demand from a release tag. The repository secrets GRADLE_PUBLISH_KEY and GRADLE_PUBLISH_SECRET hold the API key
+# of the portal.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify the version
+        run: |
+          version=$(tr -d '[:space:]' < project.version)
+          if [[ "$version" == *SNAPSHOT* ]]; then
+            echo "::error::The snapshot version $version cannot be published to the Gradle Plugin Portal."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" != "refs/tags/v$version" ]]; then
+            echo "::error::The plugin is published from the tag v$version, not from $GITHUB_REF."
+            exit 1
+          fi
+
+      # https://github.com/actions/setup-java
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          # Java 17 runs the functional tests on the oldest supported Gradle.
+          java-version: |
+            17
+            25
+
+      - name: Tests
+        run: ./gradlew :catadioptre-gradle-plugin:check
+
+      - name: Publish
+        env:
+          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+        run: ./gradlew :catadioptre-gradle-plugin:publishPlugins
