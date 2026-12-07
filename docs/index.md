@@ -111,31 +111,49 @@ Catadioptre generates: the tests using them can only run on a JVM.
 
 ### Version 1.0.0
 
-- Builds Catadioptre with Kotlin 2.3 and Gradle 9, and tests it on Java 11 to 25. The artifacts keep the Java 11
-  bytecode.
-- The libraries are compiled for Kotlin 2.0 and depend on its standard and reflection libraries: they work with
-  Kotlin 1.9 to 2.3, without upgrading the Kotlin version of the projects.
-- Supports KAPT in K2 mode for the generation of the Kotlin proxy functions.
-- Generates the Kotlin proxy functions with KSP, which keeps the types exactly as declared in the source code.
-- Supports the Kotlin extension functions and properties declared as private or protected members of a class, with
-  proxies and reflection utils taking the extension receiver as parameter.
-- `invokeInvisible` no longer considers the member extension functions, use `invokeInvisibleExtension` instead.
-- Provides the Gradle plugin `io.aeris-consulting.catadioptre`, published on the Gradle Plugin Portal, to configure
-  Catadioptre in one line for Java and Kotlin, with Gradle 8.13 or later. The generated proxies are restored from the
-  build cache, also in Java projects. The version of the libraries can be overridden.
-- Generates the GraalVM reachability metadata of the proxies, to run the tests in a native image.
-- Fixes the call of the Kotlin functions having a variable argument of a primitive type, like `vararg values: Int`.
-- Supports the static members in Java and the members of the Kotlin objects and companion objects. The proxies of
-  the static Java members no longer take an instance as parameter.
-- `@Testable` is the single annotation for Java and Kotlin, `@KTestable` becomes its deprecated alias. Each annotated
-  member is processed once, by the processor of its language, also in projects mixing Java and Kotlin sources, which
-  the Gradle plugin configures. `catadioptre-kotlin` depends on `catadioptre-java`, and the Kotlin `Argument` moves to
-  the package `io.aerisconsulting.catadioptre.kotlin`.
-- The Java proxies of a nested class are named after its enclosing classes, like the Kotlin ones: the proxies of
+#### Breaking changes
+
+- **Kotlin 1.9 or later is required**, Kotlin 1.8 is no longer supported. The libraries are compiled for Kotlin 2.0
+  and Java 11, and do not upgrade the Kotlin libraries of your project.
+- **The Kotlin `Argument` moves** from the package `io.aerisconsulting.catadioptre` to
+  `io.aerisconsulting.catadioptre.kotlin`: update its imports.
+- **`invokeInvisible` no longer calls the member extension functions**: use `invokeInvisibleExtension` instead, which
+  takes the extension receiver after the name of the function.
+- **The Java proxies of the static members no longer take an instance** as first parameter: remove it from the calls.
+- **The Java proxies of a nested class are named after its enclosing classes**, like the Kotlin ones: the proxies of
   `Outer.Inner` move from `TestableInner` to `TestableOuterInner`.
-- Reports the annotated members that cannot be proxied with a warning at their declaration, instead of ignoring them,
-  failing or generating proxies that do not compile. With KAPT, the Gradle plugin maps the warnings to the Kotlin
-  declarations.
+
+#### Deprecations
+
+- `@KTestable` is deprecated: use `@Testable`, now the single annotation for Java and Kotlin.
+
+#### New features
+
+- The Gradle plugin `io.aeris-consulting.catadioptre`, published on the Gradle Plugin Portal, configures Catadioptre in
+  one line for Java and Kotlin, with Gradle 8.13 or later. The generated proxies are restored from the build cache,
+  and the version of the libraries can be overridden.
+- The Kotlin proxies are generated with KSP as well, keeping the types exactly as declared in the source code. KAPT
+  is supported in K2 mode.
+- Support of the Kotlin extension functions and properties declared as private or protected members of a class.
+- Support of the static members in Java and of the members of the Kotlin objects and companion objects.
+- Generation of the GraalVM reachability metadata of the proxies, to run the tests in a native image.
+- The annotated members that cannot be proxied are reported with a warning at their declaration, instead of being
+  ignored, failing the build or generating proxies that do not compile. With KAPT, the Gradle plugin maps the
+  warnings to the Kotlin declarations.
+- Built with Kotlin 2.3 and Gradle 9, tested on Java 11 to 25.
+
+#### Fixes
+
+- Calls of the Kotlin functions having a variable argument of a primitive type, like `vararg values: Int`.
+
+#### Upgrade from 0.6
+
+1. With Gradle, replace the dependencies, the `kapt` configuration, the generated source directories and
+   `kapt.useBuildCache = false` with the Gradle plugin, see [Java](./java.md#with-gradle) and
+   [Kotlin](./kotlin.md#with-gradle). With Maven, update the version.
+2. Replace `@KTestable` with `@Testable`.
+3. Fix the code affected by the breaking changes above. The compiler reports them, except the calls of member
+   extension functions with `invokeInvisible`, which fail when the tests run.
 
 ### Version 0.6.5
 
@@ -179,7 +197,7 @@ strings) and adds support for suspend functions.
 | Catadioptre | Java  | Kotlin      | KSP           | Gradle plugin |
 |-------------|-------|-------------|---------------|---------------|
 | 1.0.+       | 11-25 | 1.9.+-2.3.+ | 1.0.20+, 2.0+ | Gradle 8.13+  |
-| 0.6.+       | 11-21 | 1.8.+       | -             | -             |
+| 0.6.+       | 11-21 | 1.8.+-2.3.+ | -             | -             |
 | 0.5.+       | <= 11 | 1.8.+-1.9.+ | -             | -             |
 
 The Java versions are the ones running the code using Catadioptre, the libraries are compiled for Java 11.
