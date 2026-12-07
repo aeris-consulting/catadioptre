@@ -26,14 +26,20 @@ challenges that **Catadioptre** solves and how it helps you to do it.
 
 ### Version 1.0
 
-Builds with Kotlin 2.3 and Gradle 9, tests on Java 11 to 25 and supports KAPT in K2 mode. The libraries target
-Kotlin 2.0 and do not force the projects to upgrade Kotlin.
-Generates the Kotlin proxy functions with KSP as well and supports the Kotlin member extensions.
-Provides a Gradle plugin, published on the Gradle Plugin Portal, to configure Catadioptre in one line, with the
-version of the libraries that can be overridden.
-Generates the GraalVM reachability metadata of the proxies, to run the tests in a native image.
-Supports the static members in Java and the members of the Kotlin objects and companion objects.
-Uses the single annotation `@Testable` for Java and Kotlin, `@KTestable` being deprecated.
+Breaking changes:
+
+- Kotlin 1.9 or later is required.
+- The Kotlin `Argument` moves to the package `io.aerisconsulting.catadioptre.kotlin`.
+- `invokeInvisible` no longer calls the member extension functions, use `invokeInvisibleExtension`.
+- The Java proxies of the static members no longer take an instance as parameter.
+- The Java proxies of a nested class `Outer.Inner` are named `TestableOuterInner` instead of `TestableInner`.
+- `@KTestable` is deprecated, use `@Testable` for Java and Kotlin.
+
+New: Gradle plugin, proxies generated with KSP, KAPT in K2 mode, Kotlin member extensions, Java static members and
+Kotlin objects, GraalVM native images, warnings for the members that cannot be proxied. Built with Kotlin 2.3,
+tested on Java 11 to 25, the libraries targeting Kotlin 2.0 and Java 11.
+
+See the [release notes](https://catadioptre.aeris-consulting.io/#version-100) for the details and the upgrade steps.
 
 ### Version 0.6
 
@@ -45,7 +51,7 @@ strings) and adds support for suspend functions.
 | Catadioptre | Java  | Kotlin      | KSP           | Gradle plugin |
 |-------------|-------|-------------|---------------|---------------|
 | 1.0.+       | 11-25 | 1.9.+-2.3.+ | 1.0.20+, 2.0+ | Gradle 8.13+  |
-| 0.6.+       | 11-21 | 1.8.+       | -             | -             |
+| 0.6.+       | 11-21 | 1.8.+-2.3.+ | -             | -             |
 | 0.5.+       | <= 11 | 1.8.+-1.9.+ | -             | -             |
 
 The Java versions are the ones running the code using Catadioptre, the libraries are compiled for Java 11.
