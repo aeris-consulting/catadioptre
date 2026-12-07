@@ -177,6 +177,9 @@ public class CatadioptreExample {
 }
 ```
 
+The proxies of a class are generated in the class `Testable` followed by its name, in the same package. For a nested
+class, the names of the enclosing classes are included: the proxies of `Outer.Inner` are in `TestableOuterInner`.
+
 Finally, use the generated methods on your tests:
 
 ```java

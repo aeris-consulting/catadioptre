@@ -165,6 +165,36 @@ internal class JavaTestableProcessorTest {
         }
     }
 
+    @Test
+    fun `should name the proxies of the nested classes after their enclosing classes`() {
+        val result = process(
+            """
+            public class Sample {
+                static class Nested {
+                    @Testable
+                    private int value = 1;
+
+                    static class Deeper {
+                        @Testable
+                        private int value = 2;
+                    }
+                }
+            }
+            """
+        )
+
+        assertThat(result.success).isTrue()
+        assertThat(result.warnings).isEmpty()
+        assertThat(filesIn(proxies)).containsExactly("sample/TestableSampleNested.java", "sample/TestableSampleNestedDeeper.java")
+        val proxiesCompilation = compile(
+            File(directory, "src").walk().filter { it.extension == "java" }.toList() + File(proxies, "sample").listFiles()!!,
+            File(directory, "test-classes"),
+            listOf("-proc:none", "-Xlint:all", "-Werror")
+        )
+        assertThat(proxiesCompilation.diagnostics.map { it.getMessage(Locale.ROOT) }).isEmpty()
+        assertThat(proxiesCompilation.success).isTrue()
+    }
+
     /**
      * Compiles the class `sample.Sample` with the [code] and the processor [JavaTestableProcessor].
      */

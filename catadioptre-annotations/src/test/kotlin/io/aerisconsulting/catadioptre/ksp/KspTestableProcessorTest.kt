@@ -169,6 +169,32 @@ internal class KspTestableProcessorTest {
         assertThat(proxy.getMethod("count", sample.javaClass).invoke(null, sample)).isEqualTo(1)
     }
 
+    @Test
+    fun `should name the proxies of the nested classes after their enclosing classes`() {
+        val source = sample("""
+            class Sample {
+                class Nested {
+                    @Testable
+                    private val value = 1
+
+                    class Deeper {
+                        @Testable
+                        private val value = 2
+                    }
+                }
+            }
+            """)
+        val result = process(source)
+
+        assertThat(result.exitCode).isEqualTo(ExitCode.OK)
+        assertThat(catadioptreWarnings(result.messages)).isEmpty()
+        assertThat(filesIn(proxies)).containsExactly(
+            "sample/catadioptre/TestableSampleNested.kt",
+            "sample/catadioptre/TestableSampleNestedDeeper.kt"
+        )
+        assertThat(compileWithProxies(File(directory, "compilation"), listOf(source), proxies).exitCode).isEqualTo(ExitCode.OK)
+    }
+
     private fun process(source: SourceFile, generatedDirectory: File? = proxies): JvmCompilationResult {
         return KotlinCompilation().apply {
             workingDir = File(directory, "ksp")
