@@ -170,3 +170,9 @@ folder `docs`.
   processor cannot initialize. A warning is reported when Kotlin elements are annotated but the Kotlin tools are
   missing.
 - KAPT reports the positions in its Java stubs, unless `kapt { mapDiagnosticLocations = true }` is set.
+
+## Locations of the KAPT diagnostics (CAT-21)
+
+- The plugin sets `mapDiagnosticLocations` of the `KaptExtension` when it configures KAPT, so that the warnings of
+  the processor point to the Kotlin declarations, as with KSP, instead of the Java stubs of KAPT.
+- It is set when the plugin is applied: a `kapt { }` block of the project, evaluated later, can disable it.

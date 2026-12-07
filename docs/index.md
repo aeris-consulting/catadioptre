@@ -131,6 +131,9 @@ Catadioptre generates: the tests using them can only run on a JVM.
   member is processed once, by the processor of its language, also in projects mixing Java and Kotlin sources, which
   the Gradle plugin configures. `catadioptre-kotlin` depends on `catadioptre-java`, and the Kotlin `Argument` moves to
   the package `io.aerisconsulting.catadioptre.kotlin`.
+- Reports the annotated members that cannot be proxied with a warning at their declaration, instead of ignoring them,
+  failing or generating proxies that do not compile. With KAPT, the Gradle plugin maps the warnings to the Kotlin
+  declarations.
 
 ### Version 0.6.5
 

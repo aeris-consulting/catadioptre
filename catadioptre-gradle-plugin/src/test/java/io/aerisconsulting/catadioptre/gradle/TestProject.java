@@ -60,6 +60,9 @@ final class TestProject {
             "    }",
             "    lines << \"plugin:ksp=${plugins.hasPlugin('com.google.devtools.ksp')}\"",
             "    lines << \"plugin:kapt=${plugins.hasPlugin('org.jetbrains.kotlin.kapt')}\"",
+            "    if (project.extensions.findByName('kapt') != null) {",
+            "        lines << \"kapt:mapDiagnosticLocations=${kapt.mapDiagnosticLocations}\"",
+            "    }",
             "    doLast { lines.each { println 'CATADIOPTRE ' + it } }",
             "}",
             ""

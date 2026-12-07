@@ -25,6 +25,7 @@ import org.gradle.api.Project;
 import org.gradle.api.file.Directory;
 import org.gradle.api.provider.Provider;
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension;
+import org.jetbrains.kotlin.gradle.plugin.KaptExtension;
 
 /**
  * Configuration of the Kotlin projects, isolated from {@link CatadioptrePlugin} so that the Kotlin and KSP classes
@@ -57,6 +58,9 @@ final class KotlinConfiguration {
      */
     static void configureKapt(final Project project, final Provider<String> annotations) {
         project.getDependencies().addProvider("kapt", annotations);
+        // Reports the warnings of the processor at the Kotlin declarations instead of the Java stubs of KAPT.
+        // Configured when the plugin is applied, so that the build script of the project can still disable it.
+        project.getExtensions().getByType(KaptExtension.class).setMapDiagnosticLocations(true);
 
         final Provider<Directory> proxies = project.getLayout().getBuildDirectory().dir(KAPT_PROXIES_DIRECTORY);
         final Provider<Directory> resources = addTestResources(project, KAPT_PROXIES_DIRECTORY, "kaptKotlin");
