@@ -115,6 +115,20 @@ public class JavaTestableProcessor extends AbstractProcessor {
     }
 
     /**
+     * Concatenates the simple names of {@code type} and its enclosing types, from the outermost one, so that the
+     * proxies of nested classes do not conflict with the ones of the classes of the package.
+     */
+    private static String simpleNames(final TypeElement type) {
+        final StringBuilder names = new StringBuilder();
+        Element element = type;
+        while (element instanceof TypeElement) {
+            names.insert(0, element.getSimpleName());
+            element = element.getEnclosingElement();
+        }
+        return names.toString();
+    }
+
+    /**
      * Describes the annotated {@code element} in the messages to the user.
      */
     private static String describe(final Element element) {
@@ -133,7 +147,7 @@ public class JavaTestableProcessor extends AbstractProcessor {
      */
     private void generateProxyMethods(final TypeElement declaringType, final Set<Element> elements) {
         final String packageName = elementUtils.getPackageOf(declaringType).toString();
-        final String testableClassName = "Testable" + declaringType.getSimpleName().toString();
+        final String testableClassName = "Testable" + simpleNames(declaringType);
         final Builder testableTypeSpec = TypeSpec.classBuilder(testableClassName);
         testableTypeSpec.addMethod(MethodSpec.constructorBuilder().addModifiers(Modifier.PRIVATE).build());
 

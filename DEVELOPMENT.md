@@ -176,3 +176,9 @@ folder `docs`.
 - The plugin sets `mapDiagnosticLocations` of the `KaptExtension` when it configures KAPT, so that the warnings of
   the processor point to the Kotlin declarations, as with KSP, instead of the Java stubs of KAPT.
 - It is set when the plugin is applied: a `kapt { }` block of the project, evaluated later, can disable it.
+
+## Names of the Java proxies of the nested classes (CAT-22)
+
+- The Java proxy class of a nested class concatenates the simple names of the enclosing classes, as `ProxyGenerator`
+  already does for the Kotlin proxy files: `Outer.Inner` gives `TestableOuterInner`. Only the innermost name was used,
+  which conflicted with the proxies of a class of the package with the same name.
